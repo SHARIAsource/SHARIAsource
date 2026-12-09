@@ -41,7 +41,7 @@ $(document).on 'ready turbolinks:load', ->
       for check_box in check_boxes
         check_box.checked = false
       $.ajax
-        url: '/projects/' + check_boxes[0].value
+        url: '/projects/' + $('#project_id').val()
         success: (res) ->
           search_results = res.indexOf('<div class="search-results">')
           footer_div = res.indexOf('<div class="inner-wrapper"><div class="footer">')
