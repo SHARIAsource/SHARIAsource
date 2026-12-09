@@ -121,7 +121,7 @@ RSpec.describe 'Search', :solr, type: :request do
     end
 
     it 'keep a document dated on the first day of the range' do
-      pending('the From date is exclusive: the search asks for dates greater than it')
+      pending('fails on main, see #111')
       expect(titles('/search', q: '', date_format: 'ce', date_from: '06/15/1950', date_to: '06/15/1950'))
         .to eq ['Fatwa on Coinage']
     end
@@ -192,7 +192,7 @@ RSpec.describe 'Search', :solr, type: :request do
     end
 
     it 'sort the rows by the Reviewed column' do
-      pending('the server names eight of the ten columns, so Reviewed sorts by date updated')
+      pending('fails on main, see #114')
       deed.update_column(:reviewed, true)
       expect(rows('published', iSortCol_0: 7).last).to eq 'Waqf Deed'
     end
@@ -211,7 +211,7 @@ RSpec.describe 'Search', :solr, type: :request do
     end
 
     it 'keep every document when sorted by topic or region' do
-      pending('the sort inner-joins topics and regions, so a document without one drops out')
+      pending('fails on main, see #113')
       expect(rows('published', iSortCol_0: 3)).to contain_exactly(
         'Fatwa on Coinage', 'Letter to the Qadi', 'Sermon on Charity', 'Waqf Deed'
       )
@@ -243,7 +243,7 @@ RSpec.describe 'Search', :solr, type: :request do
       end
 
       it 'lists the documents those writings reference' do
-        pending('the page adds the author name to its full-text query, so a document without the name drops out')
+        pending('fails on main, see #112')
         source = document('Court Register')
         document('Commentary on a Register', authors: [author], referenced_documents: [source])
         expect(titles("/contributors/#{contributor.id}")).to contain_exactly('Commentary on a Register', 'Court Register')
