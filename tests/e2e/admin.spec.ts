@@ -5,10 +5,7 @@ import { test as base, expect, type Page } from '@playwright/test';
 
 // Messages and requests that fail for a reason with an open issue. Any
 // other script error or failed request fails the test.
-const known = [
-  // see #88: TinyMCE 6 has no paste plugin, but admin-inits.js asks for it.
-  /tinymce\/plugins\/paste\/plugin\.js|Failed to load plugin: paste/,
-];
+const known: RegExp[] = [];
 
 // Signs in through the login form, then records every script error and
 // failed request on every page the test opens, and checks them at the end.
