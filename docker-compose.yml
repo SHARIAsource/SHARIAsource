@@ -22,7 +22,10 @@ services:
       DB_USER: postgres
       DB_PASSWORD: postgres_pw
       DATABASE_URL: postgres://postgres:postgres_pw@db:5432/shariasource_local
-  
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - redis
+
   db:
     image: postgres:12.15-alpine
     container_name: shariasource-db
@@ -36,11 +39,11 @@ services:
       POSTGRES_PASSWORD: postgres_pw
       POSTGRES_DB: shariasource_local
 
-  # redis:
-  #   image: redis:7-alpine
-  #   container_name: shariasource-redis
-  #   ports:
-  #     - "6379:6379"
+  # Sidekiq 7 needs Redis 6.2 or later, which bullseye does not package.
+  # The app reaches it through REDIS_URL.
+  redis:
+    image: redis:7-alpine
+    container_name: shariasource-redis
 
   # # Currently being run in the Rails container entrypoint instead?
   # # TODO replace with proper Dockerized Solr

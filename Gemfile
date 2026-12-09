@@ -23,27 +23,34 @@ gem 'loofah', '~>2.19.1'
 gem 'pdf-reader', '~> 1.4.0'
 gem 'hijri_gem', '~> 0.4.2'
 gem 'jquery-rails'
-gem 'jquery-ui-rails'
-gem 'kramdown', '~> 1.4.1'
+# 8.x ships jQuery UI 1.14, which drops buttonset(). The vendored plupload
+# widget in the admin calls it.
+gem 'jquery-ui-rails', '~> 7.0'
+gem 'kramdown', '~> 2.3'
 gem 'pg'
 gem 'rack-timeout', '~> 0.0.4'
 gem 'rails', '~> 6.1'
+# ActiveSupport 6.1 passes quirks_mode to JSON.generate, which json 3 rejects.
+gem 'json', '~> 2.21'
 gem 'ranked-model'
-gem 'dalli', '~> 2.7.2'
-gem 'rmagick', '~> 2.16.0'
+gem 'rmagick', '~> 5.5'
 # gem 'sassc-rails'
 gem 'sass-rails'
-gem 'sidekiq', '< 4'
-gem 'simple_form', '~> 4'
-gem 'sinatra', require: nil
+gem 'sidekiq', '~> 7.3'
+gem 'simple_form', '~> 5.3'
 gem 'slim-rails'
 gem 'sprig', '~> 0.1.6'
 gem 'sunspot_rails', '~> 2.2'
-gem 'tinymce-rails'
+# rsolr needs faraday. Its 2.x security fixes need Ruby 3, so stay on the
+# patched 1.10 line.
+gem 'faraday', '~> 1.10', '>= 1.10.6'
+# TinyMCE 7 and later are GPL and want a license_key in tinymce.init; 8
+# disables the editor without one. Choosing that license is the owner's call.
+gem 'tinymce-rails', '~> 6.8'
 gem 'turbolinks'
 gem 'terser'
 gem 'unicorn', '~> 4.8.0'
-gem 'smart_listing', '~> 1.1.2'
+gem 'smart_listing', '~> 1.2'
 gem 'font-awesome-sass', '~> 4.3.2.1'
 # gem 'font-awesome-sass'
 gem 'redis', '~> 5.0', '>= 5.0.7'

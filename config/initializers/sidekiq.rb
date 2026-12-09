@@ -2,8 +2,8 @@ redis = { url: ENV['REDIS_URL'], password: ENV['REDIS_PASSWORD'] }
 
 Sidekiq.configure_server do |config|
   config.redis = redis
-  config.poll_interval = 15
-  Rails.logger = Sidekiq::Logging.logger
+  config.average_scheduled_poll_interval = 15
+  Rails.logger = config.logger
 
   # Heartbeat for the container health check: touch a file every 30 seconds
   # while the process is up. On when SIDEKIQ_HEARTBEAT_FILE is set.
