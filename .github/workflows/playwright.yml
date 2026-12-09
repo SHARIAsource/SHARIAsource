@@ -169,6 +169,22 @@ jobs:
             abort "After up to 120 seconds the document has #{pages} pages and processing_pdf is #{document.processing_pdf}"
           end
         RUBY
+    # The load balancer replaces a task whose /healthz answers 503. Start
+    # the stack waited for the 200; this stops the database and expects
+    # the 503, so it must stay the last step that uses the stack. With pg
+    # 1.5, a unicorn worker that held a connection hangs on its next
+    # request: it reconnects to the stopped database's old address with no
+    # timeout, for up to unicorn's 30-second limit. So try for up to 90
+    # seconds. pg 1.6 (see #78) looks the address up again and fails fast.
+    - name: Check that /healthz answers 503 without the database
+      run: |
+        docker compose stop db
+        for attempt in $(seq 18); do
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://localhost:8080/healthz || true)
+          echo "/healthz answered $code"
+          if [ "$code" = 503 ]; then exit 0; fi
+        done
+        exit 1
     - name: Show the logs of the stack
       if: failure()
       run: docker compose logs
