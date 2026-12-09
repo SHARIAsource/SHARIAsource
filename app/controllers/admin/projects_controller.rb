@@ -32,7 +32,7 @@ class Admin::ProjectsController < AdminController
         flash[:error] = @project.errors.full_messages.to_sentence
         render :edit
       end
-    rescue PG::UniqueViolation
+    rescue ActiveRecord::RecordNotUnique
       flash[:error] = "Project slug should be unique"
       render :edit
     end

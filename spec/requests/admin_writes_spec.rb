@@ -198,6 +198,26 @@ RSpec.describe 'Admin writes', type: :request do
       expect(project.reload.slug).to eq 'example-project-4'
     end
 
+    it 'adds a suffix to a slug made from the name when another project has that slug' do
+      project = Project.find_by!(name: 'Example Project 1')
+      patch "/admin/projects/#{project.slug}", params: { project: fields.merge(name: 'Example Project 2', slug: '') }
+      expect(project.reload.slug).to start_with('example-project-2-')
+      expect(URI(response.location).path).to eq "/admin/projects/#{project.slug}/edit"
+    end
+
+    it "shows the form again when the slug box has another project's slug" do
+      project = Project.find_by!(name: 'Example Project 1')
+      patch "/admin/projects/#{project.slug}", params: { project: fields.merge(slug: 'example-project-2') }
+      expect(response).to have_http_status(:ok)
+      form = Nokogiri::HTML(response.body)
+      expect(form.text).to include('Project slug should be unique')
+      expect(form.at_css('#project_name')['value']).to eq 'Example Project 4'
+      expect(form.at_css('#project_slug')['value']).to eq 'example-project-2'
+      # The form still saves to this project, not the one with the slug.
+      expect(form.at_css("form#edit_project_#{project.id}")['action']).to eq '/admin/projects/example-project-1'
+      expect(project.reload.slug).to eq 'example-project-1'
+    end
+
     it 'updates a project and the roles of its people' do
       project = Project.find_by!(name: 'Example Project 1')
       membership = project.projects_users.first
