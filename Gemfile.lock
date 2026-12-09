@@ -142,7 +142,6 @@ GEM
     crass (1.0.9)
     d3-rails (7.8.5)
       railties (>= 3.1)
-    dalli (2.7.11)
     date (3.6.0)
     debug_inspector (1.2.0)
     devise (4.9.4)
@@ -464,7 +463,6 @@ DEPENDENCIES
   closure_tree
   coffee-rails
   d3-rails
-  dalli (~> 2.7.2)
   devise
   eventmachine (~> 1.0.4)
   factory_bot_rails (< 5.0.0)
