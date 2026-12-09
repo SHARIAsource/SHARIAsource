@@ -1,16 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // test.beforeEach(async ({ page }) => {
-//   await page.goto('http://localhost:3000');
+//   await page.goto('/');
 // });
 
 test('has title', async ({ page }) => {
-  await page.goto('http://localhost:3000');
+  await page.goto('/');
   await expect(page).toHaveTitle(/SHARIAsource/);
 });
 
 test('correct_featured_sections', async({ page }) => {
-  await page.goto('http://localhost:3000');
+  await page.goto('/');
 
   // Featured Documents
   let featured_docs = page.locator('div.featured-documents').locator(".home-block");
@@ -67,7 +67,7 @@ test('correct_featured_sections', async({ page }) => {
 });
 
 test('header_navigation', async ({ page }) => {
-  await page.goto('http://localhost:3000');
+  await page.goto('/');
 
   // There should be a nav.top-bar item
   let navbar = page.locator("div.inner-wrapper").locator("nav.header");
@@ -101,7 +101,7 @@ test('header_navigation', async ({ page }) => {
 });
 
 test('footer_navigation', async ({ page }) => {
-  await page.goto('http://localhost:3000');
+  await page.goto('/');
 
   let footer = page.locator(".footer").locator(".inner");
   // There should be an h2 with the text "SHARIAsource at Harvard Law School"
@@ -156,7 +156,7 @@ test('footer_navigation', async ({ page }) => {
 });
 
 test('topics_page', async ({ page }) => {
-  await page.goto('http://localhost:3000/topics');
+  await page.goto('/topics');
 
   // TODO should be an H1 a11y issue
   await expect(page.locator("h2.browse")).toHaveText("Browse Topics & Themes");
@@ -185,7 +185,7 @@ test('topics_page', async ({ page }) => {
 test('regions_page', async ({ page }) => {
   // test.slow(); // triples the timeout from 30 to 90 seconds; TODO need to fix the caching
   test.setTimeout(300000); // 5 minutes
-  await page.goto('http://localhost:3000/regions');
+  await page.goto('/regions');
 
   // TODO should be two separate headings for Geographic Regions and Empires & Eras
   await expect(page.locator("h2.browse")).toHaveText("Browse Geographic Regions | Browse Empires & Eras");
@@ -200,7 +200,7 @@ test('regions_page', async ({ page }) => {
   let filter_afghanistan = page.getByText('Region: Afghanistan');
   await expect(filter_afghanistan).toBeVisible();
 
-  await page.goto('http://localhost:3000/regions', { timeout: 120000 });
+  await page.goto('/regions', { timeout: 120000 });
   let table_headings = ["", "ContemporaryPrimarySources", "SourcesBySchool", "ExpertAnalysis", "OtherLegalDocuments", "SpecialCollections"];
   let table = page.locator("table.browse-table");
   await expect(table.locator("th[scope='col']")).toHaveCount(6);
@@ -238,7 +238,7 @@ test('regions_page', async ({ page }) => {
 
 test('eras_page', async ({ page }) => {
   test.slow(); // triples the timeout from 30 to 90 seconds; TODO need to fix the caching
-  await page.goto('http://localhost:3000/eras');
+  await page.goto('/eras');
   let expand = page.getByText('Expand Full List');
   await expect(expand).toBeVisible();
   await expand.click();
@@ -272,7 +272,7 @@ test('eras_page', async ({ page }) => {
 });
 
 test('document_types_page', async ({ page }) => {
-  await page.goto('http://localhost:3000/document-types');
+  await page.goto('/document-types');
   await expect(page.locator("h2.browse")).toHaveText("Browse Document Types");
 
   // TODO redo this page layout it is a mess
@@ -297,7 +297,7 @@ test('document_types_page', async ({ page }) => {
 
 
 test('contributors_page', async ({ page }) => {
-  await page.goto('http://localhost:3000/contributors');
+  await page.goto('/contributors');
   await expect(page.locator("h2.browse")).toHaveText("Browse Contributors");
   let headings = ["Name", "Role", "Term Start", "Term End", "HistoricalPrimarySources", "ContemporaryPrimarySources", "OtherLegalDocuments", "SpecialCollections"];
   let table = page.locator("table.browse-table");
@@ -366,7 +366,7 @@ test('contributors_page', async ({ page }) => {
 });
 
 test('projects_and_special_collections_page', async ({ page }) => {
-  await page.goto('http://localhost:3000/resources');
+  await page.goto('/resources');
   await expect(page.locator("h2.browse")).toHaveText("Browse Projects & Special Collections");
 
   let h3_headings = ["SHARIAsource PROJECTS", "SPECIAL COLLECTIONS", "ADDITIONAL RESOURCES: Editors' Picks"];
@@ -379,7 +379,7 @@ test('projects_and_special_collections_page', async ({ page }) => {
 });
 
 test('about_page', async ({ page }) => {
-  await page.goto('http://localhost:3000/about');
+  await page.goto('/about');
   await expect(page.locator("h2.browse")).toHaveText("About SHARIAsource");
 
   let subheadings = ["Who We Are", "What We Do", "What We Cover", "How You Can Contribute"];
@@ -391,7 +391,7 @@ test('about_page', async ({ page }) => {
 });
 
 test('credits_page', async ({ page }) => {
-  await page.goto('http://localhost:3000/credits');
+  await page.goto('/credits');
   await expect(page.locator("h2.browse")).toHaveText("Credits");
   await expect(page.getByRole('link', { name: 'Islamic Philosophy Online' })).toHaveAttribute('href', /muslimphilosophy\.com\/ip\/hijri/);
 });
