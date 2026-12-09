@@ -184,13 +184,14 @@ RSpec.describe 'Public pages', type: :request do
 
   context 'signed in as a contributor who is not an Editor' do
     let(:signed_in) { true }
+    let(:contributor) { User.find_by!(email: 'contributor@example.org') }
 
     it 'renders a document they contributed' do
-      pending('fails on main, see #86')
-      sign_in User.find_by!(email: 'contributor@example.org')
+      sign_in contributor
       own = Document.find_by!(title: 'Example Contemporary Primary Sources')
       get "/documents/#{own.id}"
       expect_page 'Example Contemporary Primary Sources | SHARIAsource', 'An invented document for testing.'
+      expect(response.body).to include('Edit This Document')
     end
   end
 end

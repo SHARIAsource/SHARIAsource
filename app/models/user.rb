@@ -37,7 +37,7 @@ class User < ActiveRecord::Base
 
   def can_edit?(object)
     if object.is_a? Document
-      return is_editor? || self_and_descendant_ids.include?(object.contributor.id)
+      return is_editor? || (self_and_descendant_ids & object.contributor_ids).any?
     elsif object.is_a? Project
       return is_admin || object.users.include?(self)
     end

@@ -27,6 +27,33 @@ describe User do
     end
   end
 
+  describe '#can_edit? for a document' do
+    # The supervisor is two levels above the contributor.
+    let(:supervisor) { create(:user) }
+    let(:contributor) { create(:user, parent: create(:user, parent: supervisor)) }
+    let(:document) { create(:document, contributors: [contributor]) }
+
+    it 'lets an Editor edit it' do
+      expect(create(:user, is_editor: true).can_edit?(document)).to be true
+    end
+
+    it 'lets a contributor edit it' do
+      expect(contributor.can_edit?(document)).to be true
+    end
+
+    it 'lets a supervisor of a contributor edit it' do
+      expect(supervisor.can_edit?(document)).to be true
+    end
+
+    it 'keeps a user under a contributor from editing it' do
+      expect(create(:user, parent: contributor).can_edit?(document)).to be false
+    end
+
+    it 'keeps an unrelated user from editing it' do
+      expect(create(:user).can_edit?(document)).to be false
+    end
+  end
+
   describe 'name' do
     it 'combines first and last name' do
       user = build :user, first_name: 'John', last_name: 'Doe'
