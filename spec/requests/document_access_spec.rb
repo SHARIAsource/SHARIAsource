@@ -1,0 +1,75 @@
+require 'rails_helper'
+
+# Who gets a document's PDF, and its text through the password form. The
+# document page itself is in public_pages_spec.rb.
+RSpec.describe 'Document access', type: :request do
+  include_context 'fake dataset'
+
+  let(:editor) { User.find_by!(email: 'editor@example.org') }
+  let(:contributor) { User.find_by!(email: 'contributor@example.org') }
+  let(:owner) { create(:user) }
+  # The contributor contributed it and the owner uploaded it, so the
+  # Editor, the owner and the contributor each get in by their own rule.
+  let(:document) { Document.find_by!(title: 'Example Contemporary Primary Sources') }
+
+  before { document.update!(user: owner) }
+
+  describe 'the PDF' do
+    let(:pdf) { Rails.root.join('spec', 'fixtures', 'files', 'three-pages.pdf') }
+
+    before do
+      # Saving a PDF queues the job that makes its pages. None is wanted here.
+      allow(RegeneratePdfWorker).to receive(:perform_async)
+      document.update!(pdf: Rack::Test::UploadedFile.new(pdf, 'application/pdf'))
+    end
+
+    after { FileUtils.rm_rf(CarrierWave::Uploader::Base.root) }
+
+    def expect_pdf
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to eq File.binread(pdf)
+    end
+
+    {
+      'a signed-out Reader' => [-> {}, false],
+      'a signed-in user who did not contribute it' => [-> { create(:user) }, false],
+      'an Editor' => [-> { editor }, true],
+      'its owner' => [-> { owner }, true],
+      'its contributor' => [-> { contributor }, true]
+    }.each do |who, (reader, allowed)|
+      it "#{allowed ? 'sends' : 'refuses'} the PDF of an unpublished document to #{who}" do
+        document.update!(published: false)
+        user = instance_exec(&reader)
+        sign_in user if user
+        get "/documents/#{document.id}/download"
+        if allowed
+          expect_pdf
+        else
+          expect(response).to redirect_to('/users/login')
+        end
+      end
+    end
+
+    it 'sends the PDF of a published document to a signed-out Reader' do
+      get "/documents/#{document.id}/download"
+      expect_pdf
+    end
+
+    it 'refuses the PDF of a document behind a password, even to an Editor' do
+      document.update!(use_content_password: true, content_password: 'invented')
+      get "/documents/#{document.id}"
+      expect(response.body).not_to include('Download This Document')
+      get "/documents/#{document.id}/download"
+      expect(response).to have_http_status(:forbidden)
+
+      sign_in editor
+      get "/documents/#{document.id}/download"
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it 'answers 404 for a document with no PDF' do
+      get "/documents/#{Document.find_by!(title: 'Example Historical Primary Sources').id}/download"
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+end
