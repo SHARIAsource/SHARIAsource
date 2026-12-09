@@ -1,0 +1,381 @@
+require 'rails_helper'
+
+# Creates, updates and deletes through the admin's forms, as an Editor.
+# Each example sends the fields its form sends, under the names the form
+# gives them, and then reads the record back. Uploads are in
+# admin_uploads_spec.rb and the list order in admin_order_spec.rb.
+RSpec.describe 'Admin writes', type: :request do
+  include_context 'fake dataset'
+
+  let(:editor) { User.find_by!(email: 'editor@example.org') }
+
+  before { sign_in editor }
+
+  # Each field comes back from the record as its column casts the form's
+  # string.
+  def expect_saved(record, fields)
+    record.reload
+    fields.each do |name, value|
+      expect(record.public_send(name)).to eq(record.class.type_for_attribute(name.to_s).cast(value)), name.to_s
+    end
+  end
+
+  # The lists with one plain form each: a name and the fields below.
+  # Procs run inside the example, where the seeded records exist.
+  {
+    'topics' => [Topic, -> { {} }],
+    'themes' => [Theme, -> { { archived: '1' } }],
+    'eras' => [Era, lambda {
+      { parent_id: Era.find_by!(name: 'Umayyads').id.to_s, start_year_gregorian: '661', end_year_gregorian: '750',
+        start_year_hijri: '41', end_year_hijri: '132', gregorian_display: '661-750', hijri_display: '41-132',
+        extended: '1' }
+    }],
+    'regions' => [Region, -> { { latitude: '33.5', longitude: '66.25', parent_id: Region.find_by!(name: 'Asia').id.to_s } }],
+    'document-types' => [DocumentType, lambda {
+      { parent_id: DocumentType.find_by!(name: 'Expert Analysis').id.to_s, sort_order: '7' }
+    }],
+    'reference-types' => [ReferenceType, -> { {} }],
+    'languages' => [Language, -> { {} }],
+    'tags' => [Tag, -> { {} }],
+    'collaborators' => [Collaborator, lambda {
+      { url: 'https://example.org/library', featured_library_position: '2', description: '<p>An invented library.</p>' }
+    }]
+  }.each do |path, (model, fields)|
+    describe "/admin/#{path}" do
+      let(:key) { model.model_name.param_key }
+
+      it 'creates a record' do
+        sent = fields.call.merge(name: 'Example New Entry')
+        post "/admin/#{path}", params: { key => sent }
+        expect(response).to redirect_to("/admin/#{path}")
+        expect_saved model.find_by!(name: 'Example New Entry'), sent
+      end
+
+      it 'updates a record' do
+        record = model.create!(name: 'Example Old Entry', sort_order: 1)
+        sent = fields.call.merge(name: 'Example Renamed Entry')
+        patch "/admin/#{path}/#{record.id}", params: { key => sent }
+        expect(response).to redirect_to("/admin/#{path}")
+        expect_saved record, sent
+      end
+
+      it 'deletes a record' do
+        record = model.create!(name: 'Example Entry To Delete', sort_order: 1)
+        delete "/admin/#{path}/#{record.id}"
+        expect(response).to redirect_to("/admin/#{path}")
+        expect(model.exists?(record.id)).to be false
+      end
+    end
+  end
+
+  describe '/admin/miscs' do
+    let(:fields) { { title: 'Example Page', slug: 'example-page', body: '<p>Invented text.</p>' } }
+
+    it 'creates a page' do
+      # The form posts its CSRF token, which the controller keeps to claim
+      # files attached before the page was saved.
+      post '/admin/miscs', params: { misc: fields, authenticity_token: 'example-token' }
+      expect(response).to redirect_to('/admin/miscs')
+      expect(Misc.find_by!(slug: 'example-page')).to have_attributes(fields)
+    end
+
+    it 'refuses a slug that the CDN sends elsewhere' do
+      post '/admin/miscs', params: { misc: fields.merge(slug: 'media-kit') }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('cannot start with')
+      expect(Misc.exists?(slug: 'media-kit')).to be false
+    end
+
+    it 'updates a page' do
+      page = Misc.find_by!(slug: 'about')
+      patch "/admin/miscs/#{page.id}", params: { misc: fields }
+      expect(response).to redirect_to('/admin/miscs')
+      expect(page.reload).to have_attributes(fields)
+    end
+
+    it 'deletes a page' do
+      page = Misc.find_by!(slug: 'credits')
+      delete "/admin/miscs/#{page.id}"
+      expect(response).to redirect_to('/admin/miscs')
+      expect(Misc.exists?(page.id)).to be false
+    end
+  end
+
+  describe '/admin/named_filters' do
+    # Saved without validation, as a top-level filter cannot be saved
+    # otherwise (see #99).
+    let!(:parent) { NamedFilter.new(name: 'Example Parent Filter', q: 'Example').tap { |f| f.save!(validate: false) } }
+    let(:document) { Document.find_by!(title: 'Example Historical Primary Sources') }
+    let(:fields) do
+      {
+        name: 'Example Filter', parent_id: parent.id.to_s, q: 'Example', quick_create_url: '',
+        user_id: editor.id.to_s,
+        'date_from(1i)' => '1900', 'date_from(2i)' => '1', 'date_from(3i)' => '1',
+        'date_to(1i)' => '2020', 'date_to(2i)' => '12', 'date_to(3i)' => '31',
+        date_format: 'ce',
+        language_id: Language.find_by!(name: 'Arabic').id.to_s, invert_language_id: '1',
+        topic_id: Topic.first.id.to_s, invert_topic_id: '0',
+        theme_id: '', invert_theme_id: '0', region_id: '', invert_region_id: '0',
+        era_id: '', invert_era_id: '0', document_type_id: '', invert_document_type_id: '0',
+        project_id: Project.find_by!(name: 'Example Project 1').id.to_s, priority: '2',
+        named_filter_document_ids: ['', document.id.to_s],
+        named_filter_additional_document_ids: [''], named_filter_excluded_document_ids: ['']
+      }
+    end
+
+    def expect_filter(filter)
+      expect(filter).to have_attributes(
+        parent: parent, q: 'Example', user: editor, date_from: Date.new(1900, 1, 1),
+        date_to: Date.new(2020, 12, 31), date_format: 'ce', language: Language.find_by!(name: 'Arabic'),
+        invert_language_id: true, topic: Topic.first, invert_topic_id: false, theme: nil,
+        project: Project.find_by!(name: 'Example Project 1'), priority: 2
+      )
+      expect(filter.named_filter_documents).to eq [document]
+    end
+
+    it 'creates a filter under a parent' do
+      post '/admin/named_filters', params: { named_filter: fields }
+      expect(response).to redirect_to('/admin/named_filters')
+      expect_filter NamedFilter.find_by!(name: 'Example Filter')
+    end
+
+    it 'creates a top-level filter' do
+      pending('fails on main, see #99')
+      post '/admin/named_filters', params: { named_filter: fields.merge(parent_id: '') }
+      expect(response).to redirect_to('/admin/named_filters')
+      expect(NamedFilter.find_by!(name: 'Example Filter').parent).to be_nil
+    end
+
+    it 'updates a filter' do
+      filter = NamedFilter.create!(name: 'Example Old Filter', parent: parent)
+      patch "/admin/named_filters/#{filter.id}", params: { named_filter: fields }
+      expect(response).to redirect_to('/admin/named_filters')
+      expect(filter.reload.name).to eq 'Example Filter'
+      expect_filter filter
+    end
+
+    it 'deletes a filter' do
+      filter = NamedFilter.create!(name: 'Example Filter To Delete', parent: parent)
+      delete "/admin/named_filters/#{filter.id}"
+      expect(response).to redirect_to('/admin/named_filters')
+      expect(NamedFilter.exists?(filter.id)).to be false
+    end
+  end
+
+  describe '/admin/projects' do
+    let(:fields) do
+      {
+        name: 'Example Project 4', slug: 'example-project-four', description: '<p>An invented project.</p>',
+        attribution: '<p>Invented by the specs.</p>', published: '1', user_ids: ['', editor.id.to_s],
+        scale_photo: '1', photo_cache: ''
+      }
+    end
+
+    def expect_project(project)
+      expect(project).to have_attributes(
+        name: 'Example Project 4', slug: 'example-project-four', description: '<p>An invented project.</p>',
+        attribution: '<p>Invented by the specs.</p>', published: true, scale_photo: true
+      )
+      expect(project.users).to eq [editor]
+    end
+
+    it 'creates a project' do
+      post '/admin/projects', params: { project: fields }
+      expect(response).to redirect_to('/admin/projects/example-project-four/edit')
+      expect_project Project.find_by!(slug: 'example-project-four')
+    end
+
+    it 'makes the slug from the name when the slug box is empty' do
+      pending('friendly_id makes a slug only when it is nil, and the form sends an empty one')
+      post '/admin/projects', params: { project: fields.merge(slug: '') }
+      expect(Project.find_by!(name: 'Example Project 4').slug).to eq 'example-project-4'
+    end
+
+    it 'updates a project and the roles of its people' do
+      pending('fails on main, see #85')
+      project = Project.find_by!(name: 'Example Project 1')
+      membership = project.projects_users.first
+      patch "/admin/projects/#{project.slug}", params: { project: fields.merge(
+        projects_users_attributes: { '0' => {
+          id: membership.id.to_s, user_id: editor.id.to_s, project_id: project.id.to_s,
+          sort_order: '2', project_role: 'Project Editor', external_collaborator: '1'
+        } }
+      ) }
+      # The path only: the controller puts its notice in the query string.
+      expect(URI(response.location).path).to eq '/admin/projects/example-project-four/edit'
+      expect_project project.reload
+      expect(membership.reload).to have_attributes(sort_order: 2, project_role: 'Project Editor', external_collaborator: true)
+    end
+
+    it 'deletes a project' do
+      project = Project.find_by!(name: 'Example Project 3')
+      delete "/admin/projects/#{project.slug}"
+      expect(response).to redirect_to('/admin/projects')
+      expect(Project.exists?(project.id)).to be false
+      expect(ProjectsUser.exists?(project_id: project.id)).to be false
+    end
+  end
+
+  describe '/admin/users' do
+    let(:contributor) { User.find_by!(email: 'contributor@example.org') }
+    let(:author) { Author.find_by!(name: 'Example Author') }
+    let(:fields) do
+      {
+        email: 'new-account@example.org', first_name: 'Example', last_name: 'Al Newcomer', author_id: '',
+        collaborator_id: Collaborator.find_by!(name: 'Example Library 2').id.to_s, parent_id: editor.id.to_s,
+        role_id: contributor.role_id.to_s, term_start_year: '2021', term_end_year: '2025',
+        is_admin: '0', is_editor: '0', is_senior_scholar: '1', is_original_author: '0',
+        is_password_protector: '1', requires_approval: '1', disabled: '0', avatar_cache: '',
+        about: '<p>An invented account.</p>'
+      }
+    end
+
+    # An Editor who is not an admin manages only the accounts under them.
+    before { contributor.update!(parent: editor) }
+
+    def expect_account(user, email)
+      expect(user).to have_attributes(
+        email: email, first_name: 'Example', last_name: 'Al Newcomer', last_name_without_articles: 'Newcomer',
+        collaborator: Collaborator.find_by!(name: 'Example Library 2'), parent: editor, role: contributor.role,
+        term_start_year: 2021, term_end_year: 2025, is_admin: false, is_editor: false, is_senior_scholar: true,
+        is_original_author: false, is_password_protector: true, requires_approval: true, disabled: false,
+        about: '<p>An invented account.</p>'
+      )
+    end
+
+    it 'creates an account and mails its owner a link to set a password' do
+      post '/admin/users', params: { user: fields }
+      expect(response).to redirect_to('/admin/users')
+      expect_account User.find_by!(email: 'new-account@example.org'), 'new-account@example.org'
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.to).to eq ['new-account@example.org']
+      expect(mail.body.to_s).to include('http://www.example.com/users/password/edit?reset_password_token=')
+    end
+
+    it 'updates an account and links its author' do
+      patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s) }
+      expect(response).to redirect_to('/admin/users')
+      expect_account contributor.reload, 'contributor@example.org'
+      expect(author.reload.user).to eq contributor
+    end
+
+    it 'returns to the list after saving an account with no author' do
+      pending('update_author returns nil when the form has no author, so the save renders the form again')
+      patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'contributor@example.org') }
+      expect(response).to redirect_to('/admin/users')
+    end
+
+    it 'mails a password reset from the button on the list' do
+      patch "/admin/users/#{contributor.id}", params: { user: { force_password_reset: 'true' } }
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.to).to eq ['contributor@example.org']
+      expect(mail.body.to_s).to include('reset_password_token=')
+    end
+
+    it 'deletes an account' do
+      account = create(:user, parent: editor)
+      delete "/admin/users/#{account.id}"
+      expect(response).to redirect_to('/admin/users')
+      expect(User.exists?(account.id)).to be false
+    end
+  end
+
+  describe '/admin/documents' do
+    let(:document) { Document.find_by!(title: 'Example Historical Primary Sources') }
+    let(:fields) do
+      {
+        title: 'Example New Document', document_style: 'noscan',
+        document_type_id: DocumentType.find_by!(name: 'Qurʾān').id.to_s,
+        # The author, editor and translator boxes take ids, or a new name
+        # that the controller saves as a new record.
+        author_ids: ['', Author.find_by!(name: 'Example Author').id.to_s, 'Example New Author'],
+        editor_ids: [''], translator_ids: ['', 'Example Translator'],
+        gregorian_year: '1990', gregorian_month: '5', gregorian_day: '17',
+        contributor_ids: [editor.id.to_s], summary: '<p>An invented summary.</p>',
+        reference_type_id: ReferenceType.find_by!(name: 'Book').id.to_s,
+        alternate_authors: 'Author, Example', alternate_titles: 'An Example Document, Long Form',
+        alternate_editors: '', alternate_translators: '', publisher_location: 'Cambridge',
+        publisher: 'Example Press', alternate_years: '1410 AH', volume_count: '2',
+        source_name: 'Example Source', source_url: 'example.org/source', permission_giver: 'Example Library',
+        citation: 'Example citation', topic_ids: ['', Topic.first.id.to_s], theme_ids: [''],
+        region_ids: ['', Region.find_by!(name: 'Asia').id.to_s], era_ids: [''],
+        language_id: Language.find_by!(name: 'Arabic').id.to_s, tag_ids: [''],
+        referenced_document_ids: ['', document.id.to_s], content_password: ''
+      }
+    end
+
+    def expect_document(saved)
+      expect(saved).to have_attributes(
+        title: 'Example New Document', document_style: 'noscan', document_type: DocumentType.find_by!(name: 'Qurʾān'),
+        gregorian_year: 1990, gregorian_month: 5, gregorian_day: 17, summary: '<p>An invented summary.</p>',
+        reference_type: ReferenceType.find_by!(name: 'Book'), alternate_authors: 'Author, Example',
+        alternate_titles: 'An Example Document, Long Form', publisher_location: 'Cambridge',
+        publisher: 'Example Press', alternate_years: '1410 AH', volume_count: 2, source_name: 'Example Source',
+        source_url: 'http://example.org/source', permission_giver: 'Example Library', citation: 'Example citation',
+        language: Language.find_by!(name: 'Arabic'), use_content_password: false
+      )
+      expect(saved.authors.map(&:name)).to contain_exactly('Example Author', 'Example New Author')
+      expect(saved.translators.map(&:name)).to eq ['Example Translator']
+      expect(saved.contributors).to eq [editor]
+      expect(saved.topics).to eq [Topic.first]
+      expect(saved.regions).to eq [Region.find_by!(name: 'Asia')]
+      expect(saved.referenced_documents).to eq [document]
+    end
+
+    def create_document
+      post '/admin/documents', params: {
+        commit: 'Save and return to menu', document: fields.merge(body_attributes: { text: '<p>Invented content.</p>' })
+      }
+      Document.find_by!(title: 'Example New Document')
+    end
+
+    it 'creates a document' do
+      saved = create_document
+      expect(response).to redirect_to('/admin/documents/unpublished')
+      expect_document saved
+      expect(saved).to have_attributes(user: editor, published: false)
+    end
+
+    it 'keeps the content typed into a new document' do
+      pending('Admin::DocumentsController#create calls build_body after the form has built the body, which drops it')
+      expect(create_document.body.text).to eq '<p>Invented content.</p>'
+    end
+
+    it 'updates a document' do
+      body = document.create_body!(text: '<p>Old content.</p>')
+      patch "/admin/documents/#{document.id}", params: {
+        commit: 'Save and return to menu',
+        document: fields.merge(body_attributes: { id: body.id.to_s, text: '<p>New content.</p>' })
+      }
+      expect(response).to redirect_to('/admin/documents/published')
+      expect_document document.reload
+      expect(body.reload.text).to eq '<p>New content.</p>'
+    end
+
+    it 'unpublishes and publishes a document from the buttons on the lists' do
+      patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
+      expect(response).to redirect_to('/admin/documents/published')
+      expect(document.reload.published).to be false
+
+      patch "/admin/documents/#{document.id}", params: { document: { published: 'true' } }
+      expect(response).to redirect_to('/admin/documents/unpublished')
+      expect(document.reload.published).to be true
+      expect(document.published_at).to be_within(1.minute).of(Time.current)
+    end
+
+    it 'records who marked a document reviewed' do
+      pending('fails on main, see #98')
+      # Only an Editor who is also an admin sees the box.
+      editor.update!(is_admin: true)
+      patch "/admin/documents/#{document.id}", params: { document: fields.merge(reviewed: '1') }
+      expect(document.reload.reviewed).to be true
+      expect(document.document_reviews.map(&:user)).to eq [editor]
+    end
+
+    it 'deletes a document' do
+      delete "/admin/documents/#{document.id}"
+      expect(response).to redirect_to('/admin/documents/published')
+      expect(Document.exists?(document.id)).to be false
+    end
+  end
+end
