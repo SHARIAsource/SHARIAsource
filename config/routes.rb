@@ -26,7 +26,11 @@ Rails.application.routes.draw do
   resources :document_types, path: '/document-types', only: [:index]
   resources :collaborators, only: [:index, :show]
   resources :projects, only: [:show] do
-    get ':named_filter_id' => 'projects#show', as: :search, on: :member
+    # The project page linked to this form in 2017. Its scripts know only
+    # the query form, so old links go there.
+    get ':named_filter_id', as: :search, on: :member, to: redirect { |params, _request|
+      Rails.application.routes.url_helpers.project_path(params[:id], named_filter_id: [params[:named_filter_id]])
+    }
   end
   resources :topics, only: [:index]
   resources :eras, only: [:index]

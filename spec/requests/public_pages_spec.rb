@@ -105,11 +105,15 @@ RSpec.describe 'Public pages', type: :request do
       end
 
       # See #101: the project page linked to this form in 2017, and it
-      # answered 500 since.
-      it 'renders a project page filtered by a named filter in its path' do
+      # answered 500 since. It now sends the visitor to the query form,
+      # which the page's scripts expect.
+      it 'sends a named filter in the path to the same filter in the query' do
         project = Project.find_by!(name: 'Example Project 1')
         filter = NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project)
         get "/projects/#{project.slug}/#{filter.id}"
+        expect(response).to have_http_status(:moved_permanently)
+        expect(response).to redirect_to("/projects/#{project.slug}?named_filter_id%5B%5D=#{filter.id}")
+        follow_redirect!
         expect_page 'Example Project 1 | SHARIAsource', 'Example Filter'
         expect(Nokogiri::HTML(response.body).at_css("#ss-cb-input-#{filter.id}")['checked']).to eq 'checked'
       end
@@ -119,6 +123,7 @@ RSpec.describe 'Public pages', type: :request do
         project.update!(published: false)
         filter = NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project)
         get "/projects/#{project.slug}/#{filter.id}"
+        follow_redirect!
         if as_editor
           expect_page 'Example Project 1 | SHARIAsource', 'Example Filter'
         else
@@ -129,8 +134,10 @@ RSpec.describe 'Public pages', type: :request do
       # Rails answers 404 for RecordNotFound; the specs raise it instead.
       it 'answers 404 for a named filter that does not exist' do
         project = Project.find_by!(name: 'Example Project 1')
-        expect { get "/projects/#{project.slug}/0" }.to raise_error(ActiveRecord::RecordNotFound)
-        expect { get "/projects/#{project.slug}/none" }.to raise_error(ActiveRecord::RecordNotFound)
+        %w[0 none].each do |id|
+          get "/projects/#{project.slug}/#{id}"
+          expect { follow_redirect! }.to raise_error(ActiveRecord::RecordNotFound)
+        end
         expect { get "/projects/#{project.slug}", params: { named_filter_id: ['0'] } }
           .to raise_error(ActiveRecord::RecordNotFound)
       end

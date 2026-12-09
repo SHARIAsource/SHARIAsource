@@ -16,7 +16,7 @@ class ProjectsController < ApplicationController
     filter_ids = params[:named_filter_id]
     # clicking a filter updates the URL, see if anything has been selected
     if filter_ids.present?
-      # A list from the query string, or one id from the path.
+      # Usually a list, but ?named_filter_id=5 gives one id.
       @filters = NamedFilter.find(Array(filter_ids))
       @check_filters = true
     else
