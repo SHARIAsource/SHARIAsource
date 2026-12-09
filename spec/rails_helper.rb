@@ -13,9 +13,14 @@ require 'rspec/rails'
 # option on the command line or in ~/.rspec, .rspec or `.rspec-local`.
 Dir[Rails.root.join("spec/support/**/*.rb")].each { |f| require f }
 
-# The test run has no Solr. Saves skip indexing and searches return no
-# results, so search pages render with an empty result list.
-Sunspot.session = Sunspot::Rails::StubSessionProxy.new(Sunspot.session)
+# Most specs run without Solr: saves skip indexing and searches return no
+# results, so search pages render with an empty result list. Examples
+# tagged :solr use the Solr in config/sunspot.yml instead, starting from an
+# empty index. When no Solr answers there they skip, or fail if CI is set,
+# as it is on GitHub Actions.
+solr = Sunspot.session
+solr_stub = Sunspot::Rails::StubSessionProxy.new(solr)
+Sunspot.session = solr_stub
 
 # Checks for pending migrations before tests are run.
 # If you are not using ActiveRecord, you can remove this line.
@@ -47,6 +52,15 @@ RSpec.configure do |config|
   # The different available types are documented in the features, such as in
   # https://relishapp.com/rspec/rspec-rails/docs
   config.infer_spec_type_from_file_location!
+
+  config.before(:each, :solr) do
+    Sunspot.session = solr
+    Sunspot.remove_all!
+  rescue RSolr::Error::ConnectionRefused
+    raise if ENV['CI']
+    skip "no Solr at #{solr.config.solr.url}; set SOLR_HOST and SOLR_PORT to run this"
+  end
+  config.after(:each, :solr) { Sunspot.session = solr_stub }
 end
 
 Shoulda::Matchers.configure do |config|
