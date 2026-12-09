@@ -339,8 +339,16 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'keeps the content typed into a new document' do
-      pending('fails on main, see #118')
       expect(create_document.body.text).to eq '<p>Invented content.</p>'
+    end
+
+    # The edit form shows a content box only for a document with a body.
+    it 'gives a new document a body when the form sends no content' do
+      post '/admin/documents', params: { commit: 'Save and return to menu', document: fields }
+      saved = Document.find_by!(title: 'Example New Document')
+      expect(saved.body.text).to be_nil
+      get "/admin/documents/#{saved.id}/edit"
+      expect(response.body).to include('id="document_body_attributes_text"')
     end
 
     it 'updates a document' do

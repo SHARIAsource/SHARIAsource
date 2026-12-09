@@ -37,7 +37,8 @@ class Admin::DocumentsController < AdminController
 
     @document = current_user.uploaded_documents.build document_params
 
-    @document.build_body
+    # The edit form shows a content box only for a document with a body.
+    @document.build_body unless @document.body
 
     if @document.save
       @document.index!
