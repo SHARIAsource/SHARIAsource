@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :document_review do
-    document ""
-    user ""
+    document { '' }
+    user { '' }
   end
 end

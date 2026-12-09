@@ -13,6 +13,10 @@ require 'rspec/rails'
 # option on the command line or in ~/.rspec, .rspec or `.rspec-local`.
 Dir[Rails.root.join("spec/support/**/*.rb")].each { |f| require f }
 
+# The test run has no Solr. Saves skip indexing and searches return no
+# results, so search pages render with an empty result list.
+Sunspot.session = Sunspot::Rails::StubSessionProxy.new(Sunspot.session)
+
 # Checks for pending migrations before tests are run.
 # If you are not using ActiveRecord, you can remove this line.
 ActiveRecord::Migration.maintain_test_schema!

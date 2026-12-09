@@ -1,8 +1,8 @@
 FactoryBot.define do
   factory :attached_file do
-    user nil
-    token "MyString"
-    file "MyString"
-    attachable nil
+    user { nil }
+    token { 'MyString' }
+    file { 'MyString' }
+    attachable { nil }
   end
 end

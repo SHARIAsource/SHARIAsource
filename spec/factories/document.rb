@@ -1,8 +1,10 @@
 FactoryBot.define do
   factory :document do
     contributors { [FactoryBot.create(:user)] }
+    user { contributors.first }
     document_type
     language
-    title 'Test Document'
+    reference_type
+    title { 'Test Document' }
   end
 end
