@@ -41,6 +41,9 @@ gem 'simple_form', '~> 5.3'
 gem 'slim-rails'
 gem 'sprig', '~> 0.1.6'
 gem 'sunspot_rails', '~> 2.2'
+# rsolr needs faraday. Its 2.x security fixes need Ruby 3, so stay on the
+# patched 1.10 line.
+gem 'faraday', '~> 1.10', '>= 1.10.6'
 # TinyMCE 7 and later are GPL and want a license_key in tinymce.init; 8
 # disables the editor without one. Choosing that license is the owner's call.
 gem 'tinymce-rails', '~> 6.8'
