@@ -72,4 +72,55 @@ RSpec.describe 'Document access', type: :request do
       expect(response).to have_http_status(:not_found)
     end
   end
+
+  describe 'the text behind a password' do
+    before do
+      document.update!(use_content_password: true, content_password: 'invented',
+                       body: Body.new(text: '<p>The protected text.</p>'))
+    end
+
+    # As the password form on the document page sends it.
+    def send_password(params)
+      post "/documents/#{document.id}/secure_content.html", params: params
+    end
+
+    it 'is sent for the right password' do
+      send_password password: { content_password: 'invented' }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('The protected text.')
+    end
+
+    it 'is refused for a wrong password' do
+      send_password password: { content_password: 'wrong' }
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).not_to include('The protected text.')
+    end
+
+    it 'is refused when no password is sent' do
+      send_password({})
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it 'is refused for an unpublished document to a signed-out Reader, even with the right password' do
+      document.update!(published: false)
+      send_password password: { content_password: 'invented' }
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).not_to include('The protected text.')
+    end
+
+    it 'is sent for an unpublished document to its contributor with the right password' do
+      document.update!(published: false)
+      sign_in contributor
+      send_password password: { content_password: 'invented' }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('The protected text.')
+    end
+
+    it 'is refused for an unpublished document that has no password, when no password is sent' do
+      document.update!(published: false, use_content_password: false, content_password: nil)
+      send_password password: { other: '' }
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).not_to include('The protected text.')
+    end
+  end
 end
