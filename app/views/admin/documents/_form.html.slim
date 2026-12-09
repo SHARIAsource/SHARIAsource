@@ -97,7 +97,9 @@
     - elsif @document.pages.present?
       .clearfix
         h3 Pages
-        ul.tabs.vertical data-tab="true" data-options='deep_linking:true'
+        / Keep deep_linking off: with it, Foundation 5 builds a selector that
+        / jQuery 1.12 rejects, and no editor on the form starts. See #87.
+        ul.tabs.vertical data-tab="true"
           - @document.pages.each_with_index do |page, index|
             li class="tab-title #{'active' if index == 0}"
               a href="#page#{index+1}"= "Page #{index+1}"

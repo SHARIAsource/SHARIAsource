@@ -98,23 +98,27 @@ test('the document edit form starts its editors and multi-selects', async ({ pag
   await expectMultiSelects(page);
 });
 
-test('the page tabs of a scan switch, and each page starts its editor', async ({ page }) => {
-  // see #87: Foundation's tabs throw a selector error in
-  // $(document).foundation(), so nothing after it on the form starts.
-  test.fail();
-  await openEditForm(page, '/admin/documents/unpublished', 'Example Scan With Pages');
-  await expectEditor(page, 'document_summary');
-  await expectMultiSelects(page);
-  const tabs = page.locator('ul.tabs a[href^="#page"]');
-  await expect(tabs).toHaveCount(3);
-  for (const n of [2, 3, 1]) {
-    await tabs.nth(n - 1).click();
-    for (const other of [1, 2, 3]) {
-      await expect(page.locator(`#page${other}`)).toBeVisible({ visible: other === n });
+// see #87: with a page in the address or not, a script error on the page
+// tabs once stopped every editor and multi-select on the form.
+for (const fragment of ['', '#page2']) {
+  test(`the page tabs of a scan switch, and each page starts its editor${fragment && `, opened at ${fragment}`}`, async ({ page }) => {
+    await page.goto('/admin/documents/unpublished');
+    const edit = page.getByRole('row', { name: 'Example Scan With Pages' }).getByRole('link', { name: 'Edit', exact: true });
+    // Open the form at its own address, so the fragment is there on the first load.
+    await page.goto(await edit.getAttribute('href') + fragment);
+    await expectEditor(page, 'document_summary');
+    await expectMultiSelects(page);
+    const tabs = page.locator('ul.tabs a[href^="#page"]');
+    await expect(tabs).toHaveCount(3);
+    for (const n of [2, 3, 1]) {
+      await tabs.nth(n - 1).click();
+      for (const other of [1, 2, 3]) {
+        await expect(page.locator(`#page${other}`)).toBeVisible({ visible: other === n });
+      }
+      await expectEditor(page, `document_pages_attributes_${n - 1}_body_attributes_hybrid_text`);
     }
-    await expectEditor(page, `document_pages_attributes_${n - 1}_body_attributes_hybrid_text`);
-  }
-});
+  });
+}
 
 test('the misc page forms start their editor and the attached-files box', async ({ page }) => {
   await page.goto('/admin/miscs/new');
