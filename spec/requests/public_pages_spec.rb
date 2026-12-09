@@ -104,6 +104,37 @@ RSpec.describe 'Public pages', type: :request do
         expect_page 'Example Project 1 | SHARIAsource', 'Example Filter'
       end
 
+      # See #101: the project page linked to this form in 2017, and it
+      # answered 500 since.
+      it 'renders a project page filtered by a named filter in its path' do
+        project = Project.find_by!(name: 'Example Project 1')
+        filter = NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project)
+        get "/projects/#{project.slug}/#{filter.id}"
+        expect_page 'Example Project 1 | SHARIAsource', 'Example Filter'
+        expect(Nokogiri::HTML(response.body).at_css("#ss-cb-input-#{filter.id}")['checked']).to eq 'checked'
+      end
+
+      it 'shows an unpublished project by a filter path only to those who edit it' do
+        project = Project.find_by!(name: 'Example Project 1')
+        project.update!(published: false)
+        filter = NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project)
+        get "/projects/#{project.slug}/#{filter.id}"
+        if as_editor
+          expect_page 'Example Project 1 | SHARIAsource', 'Example Filter'
+        else
+          expect(response).to redirect_to('/')
+        end
+      end
+
+      # Rails answers 404 for RecordNotFound; the specs raise it instead.
+      it 'answers 404 for a named filter that does not exist' do
+        project = Project.find_by!(name: 'Example Project 1')
+        expect { get "/projects/#{project.slug}/0" }.to raise_error(ActiveRecord::RecordNotFound)
+        expect { get "/projects/#{project.slug}/none" }.to raise_error(ActiveRecord::RecordNotFound)
+        expect { get "/projects/#{project.slug}", params: { named_filter_id: ['0'] } }
+          .to raise_error(ActiveRecord::RecordNotFound)
+      end
+
       it 'serves the documents feed' do
         get '/documents.rss'
         expect(response).to have_http_status(:ok)

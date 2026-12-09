@@ -26,7 +26,7 @@ Rails.application.routes.draw do
   resources :document_types, path: '/document-types', only: [:index]
   resources :collaborators, only: [:index, :show]
   resources :projects, only: [:show] do
-    get ':named_filter_id' => 'projects#search', as: :search, on: :member
+    get ':named_filter_id' => 'projects#show', as: :search, on: :member
   end
   resources :topics, only: [:index]
   resources :eras, only: [:index]
