@@ -374,10 +374,55 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'keeps a document behind its password when a list button unpublishes it' do
-      pending('fails on main, see #119')
       document.update!(use_content_password: true, content_password: 'example1')
       patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
       expect(document.reload).to have_attributes(published: false, use_content_password: true)
+    end
+
+    # The form shows this Editor no password box, or a disabled one on a
+    # protected document, but it always sends the hidden content_password
+    # field.
+    it 'leaves the password alone for an Editor who may not set passwords' do
+      document.update!(use_content_password: true, content_password: 'example1')
+      patch "/admin/documents/#{document.id}", params: { document: fields.merge(content_password: '') }
+      expect(document.reload).to have_attributes(use_content_password: true, content_password: 'example1')
+
+      document.update!(use_content_password: false, content_password: nil)
+      patch "/admin/documents/#{document.id}", params: {
+        document: fields.merge(use_content_password: '1', content_password: 'example2')
+      }
+      expect(document.reload).to have_attributes(use_content_password: false, content_password: nil)
+    end
+
+    context 'for an Editor who may set passwords' do
+      before { editor.update!(is_password_protector: true) }
+
+      # The form has a copy of the box for each document style, and the
+      # last copy wins even when the Editor ticked the other. Ticking puts
+      # the password in the hidden content_password field.
+      it 'turns the password on when the box is ticked' do
+        patch "/admin/documents/#{document.id}", params: {
+          document: fields.merge(use_content_password: '0', content_password: 'example1')
+        }
+        expect(document.reload).to have_attributes(use_content_password: true, content_password: 'example1')
+      end
+
+      it 'turns the password off when the box is unticked' do
+        document.update!(use_content_password: true, content_password: 'example1')
+        patch "/admin/documents/#{document.id}", params: {
+          document: fields.merge(use_content_password: '1', content_password: '')
+        }
+        expect(document.reload.use_content_password).to be false
+      end
+
+      it 'keeps a document behind its password when the list buttons unpublish and publish it' do
+        document.update!(use_content_password: true, content_password: 'example1')
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'true' } }
+        expect(document.reload).to have_attributes(
+          published: true, use_content_password: true, content_password: 'example1'
+        )
+      end
     end
 
     it 'records who marked a document reviewed' do
