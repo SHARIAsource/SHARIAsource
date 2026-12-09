@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Check a shariasource zone on a new nameserver against the inventory
+# (docs/dns-inventory-shariasource.md), for hub #409 steps 3, 4 and 10.
+#
+# Before the window, ask the zone's Route53 nameserver directly:
+#   docs/zone-move-check.sh shariasource.com ns-123.awsdns-45.com
+#   docs/zone-move-check.sh shariasource.net ns-678.awsdns-90.net
+#
+# After the nameserver switch, ask a public resolver instead:
+#   docs/zone-move-check.sh shariasource.com 1.1.1.1 resolver
+#
+# Records that are carried must give the same answer as the old nameserver.
+# Records that change are checked against the value the ADR gives. Nothing is
+# written anywhere. A DIFF line prints both answers. The destination of each
+# forward-email alias is hidden in the output, so it is safe to paste.
+set -uo pipefail
+
+zone="${1:?usage: $0 <zone> <new-nameserver-or-resolver> [resolver]}"
+new="${2:?usage: $0 <zone> <new-nameserver-or-resolver> [resolver]}"
+mode="${3:-authoritative}"
+
+case "${zone}" in
+  shariasource.com) old='ns1.digitalocean.com' ;;
+  shariasource.net|shariasource.info|shariasource.org) old='ns23.domaincontrol.com' ;;
+  *) echo "Unknown zone: ${zone}" >&2; exit 1 ;;
+esac
+
+fail=0
+
+# Answers for a name and type from one server, one per line, sorted. A
+# delegation shows up in the authority section when the server is
+# authoritative for the parent, so NS reads both sections.
+ask() {
+  local server="$1" name="$2" type="$3" flags='+norecurse'
+  if [ "${server}" = "${new}" ] && [ "${mode}" = 'resolver' ]; then
+    flags='+recurse'
+  fi
+  dig "${flags}" +noall +answer +authority "@${server}" "${name}" "${type}" \
+    | awk -v t="${type}" '$4 == t { $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print tolower($0) }' \
+    | sort
+}
+
+fqdn() {
+  if [ "$1" = '@' ]; then echo "${zone}"; else echo "$1.${zone}"; fi
+}
+
+# Hide where each forward-email alias delivers.
+hide() {
+  sed -E 's/(forward-email=[^:" |]*):[^" |]*/\1:<hidden>/g'
+}
+
+report() {
+  local status="$1" label="$2"
+  printf '%-6s %s\n' "${status}" "${label}" | hide
+  [ "${status}" = 'OK' ] || fail=1
+}
+
+# The new server answers exactly as the old one does.
+same() {
+  local name type="$2" a b
+  name=$(fqdn "$1")
+  a=$(ask "${old}" "${name}" "${type}" | grep -v "${3:-^$}")
+  b=$(ask "${new}" "${name}" "${type}" | grep -v "${3:-^$}")
+  if [ -n "${a}" ] && [ "${a}" = "${b}" ]; then
+    report OK "${name} ${type} matches the old nameserver ($(echo "${a}" | wc -l | tr -d ' ') values)"
+  else
+    report DIFF "${name} ${type}"
+    printf '       old: %s\n       new: %s\n' "${a//$'\n'/ | }" "${b//$'\n'/ | }" | hide
+  fi
+}
+
+# The new server gives one expected value among its answers.
+has() {
+  local name type="$2" want="$3" b
+  name=$(fqdn "$1")
+  b=$(ask "${new}" "${name}" "${type}")
+  if echo "${b}" | grep -qxF "${want}"; then
+    report OK "${name} ${type} is ${want}"
+  else
+    b="${b//$'\n'/ | }"
+    report DIFF "${name} ${type}: want ${want}, got ${b:-nothing}"
+  fi
+}
+
+# The new server gives some answer (an alias to the distribution).
+present() {
+  local name b
+  name=$(fqdn "$1")
+  b=$(ask "${new}" "${name}" A)
+  if [ -n "${b}" ]; then
+    report OK "${name} A answers ($(echo "${b}" | wc -l | tr -d ' ') addresses)"
+  else
+    report DIFF "${name} A: no answer"
+  fi
+}
+
+# The new server has no such record.
+absent() {
+  local name b
+  name=$(fqdn "$1")
+  b=$(ask "${new}" "${name}" "$2")
+  if [ -z "${b}" ]; then
+    report OK "${name} $2 is retired"
+  else
+    report DIFF "${name} $2 still answers: ${b//$'\n'/ | }"
+  fi
+}
+
+if [ "${zone}" = 'shariasource.com' ]; then
+  # Mail for the root-account mailboxes. These cannot be missed.
+  same @ MX
+  same @ TXT 'v=spf1'
+  has @ TXT '"v=spf1 include:spf.forwardemail.net -all"'
+  same _dmarc TXT
+
+  # Delegations to the zones already in Route53.
+  for name in hub blog pil portal; do
+    same "${name}" NS
+  done
+
+  # SendGrid, for the old server's mail until it retires (hub #388).
+  for name in s1._domainkey s2._domainkey em983; do
+    same "${name}" CNAME
+  done
+
+  # PIL applications and the records that renew their certificates.
+  for name in courtsandcanons lab qayyim-es \
+    _7249d89c810d3ce3610b630058eeaedb.courtsandcanons \
+    _d8f559a390849f1d5b385ad0bb05d746.lab \
+    _deea47b1eeba4c62ba1f5ac64a5aec62.qayyim-es; do
+    same "${name}" CNAME
+  done
+
+  # Redirect hosts: aliases to the distribution, written by the cdn node.
+  for name in @ www beta sources ojs; do
+    present "${name}"
+  done
+
+  absent searchstrata CNAME
+  absent _6df84a32748f5973edfd8a1abd57d777.searchstrata CNAME
+  absent www.sources CNAME
+else
+  # Redirect-only domains: no mail, and two redirect hosts.
+  has @ MX '0 .'
+  has @ TXT '"v=spf1 -all"'
+  has _dmarc TXT '"v=dmarc1; p=reject;"'
+  present @
+  present www
+fi
+
+echo
+if [ "${fail}" = 0 ]; then
+  echo "${zone}: all checks passed on ${new}"
+else
+  echo "${zone}: some checks did not pass on ${new}"
+fi
+exit "${fail}"
