@@ -194,7 +194,6 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'updates a project and the roles of its people' do
-      pending('fails on main, see #85')
       project = Project.find_by!(name: 'Example Project 1')
       membership = project.projects_users.first
       patch "/admin/projects/#{project.slug}", params: { project: fields.merge(
