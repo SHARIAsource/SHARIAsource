@@ -171,12 +171,10 @@ jobs:
         RUBY
     # The load balancer replaces a task whose /healthz answers 503. Start
     # the stack waited for the 200; this stops the database and expects
-    # the 503, so it must stay the last step that uses the stack. With pg
-    # 1.5, a unicorn worker that held a connection hangs on its next
-    # request: it reconnects to the stopped database's old address with no
-    # timeout, for up to unicorn's 30-second limit (see #129). So try for
-    # up to 90 seconds. pg 1.6 (see #78) looks the address up again and
-    # fails fast.
+    # the 503, so it must stay the last step that uses the stack. The
+    # 503 comes at once here. The retry stays because no connect timeout
+    # is set, so a worker can still hang when the database's address
+    # stops answering (see #129).
     - name: Check that /healthz answers 503 without the database
       run: |
         docker compose stop db
