@@ -17,7 +17,7 @@ xml.rss version: '2.0' do
             url.path = thumb
             images.push image_tag(url.to_s)
           end
-          xml.description images.join('')
+          xml.description images.any? ? images.join('') : 'No content provided.'
         elsif document.body && document.body.text.present?
           xml.description document.body.text
         else
