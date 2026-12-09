@@ -66,9 +66,6 @@ RSpec.describe 'Admin list order', type: :request do
 
       if by_name
         it 'sorts the list by name' do
-          if by_name == 'Name'
-            pending('fails on main, see #123')
-          end
           expect_shuffled rows, :name
           click "/admin/#{path}", by_name
           expect(response).to have_http_status(:ok)
