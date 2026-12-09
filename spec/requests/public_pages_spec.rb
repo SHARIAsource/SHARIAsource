@@ -74,10 +74,15 @@ RSpec.describe 'Public pages', type: :request do
         expect_page 'Example Library 1 | SHARIAsource', '<h3>Contributors</h3>'
       end
 
+      # See #84: one collaborator without an image made the list answer 500.
       it 'renders the collaborators page when a collaborator has no image' do
-        pending('fails on main, see #84')
+        expect(Collaborator.find_by!(name: 'Example Library 1').image).to be_blank
+        # Stored without a file, which is enough to build the image's URL.
+        with_image = Collaborator.find_by!(name: 'Example Library 2')
+        with_image.update_column(:image, 'logo.png')
         get '/collaborators'
         expect_page 'Collaborators | SHARIAsource', 'Example Library 1'
+        expect(response.body).to include(%(src="#{with_image.reload.image.corner_cut.url}"))
       end
 
       it 'renders a project page' do
