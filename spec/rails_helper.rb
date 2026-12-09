@@ -54,6 +54,11 @@ RSpec.configure do |config|
   config.infer_spec_type_from_file_location!
 
   config.before(:each, :solr) do
+    # These examples empty the index. In another environment, such as the
+    # development one the dev container sets, that would be an index the
+    # app reads.
+    raise 'Solr specs empty the index, so they run only with RAILS_ENV=test' unless Rails.env.test?
+
     Sunspot.session = solr
     Sunspot.remove_all!
   rescue RSolr::Error::ConnectionRefused

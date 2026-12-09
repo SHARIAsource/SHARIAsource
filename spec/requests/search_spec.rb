@@ -204,7 +204,9 @@ RSpec.describe 'Search', :solr, type: :request do
 
     it 'show an Editor who is not an admin only the documents they added or contributed' do
       own = create(:user, is_editor: true, accepted_terms: true)
-      document('Notes on Charity', user: own, contributors: [own])
+      # One they contributed to but did not add, and one they added but did
+      # not contribute to.
+      document('Notes on Charity', user: create(:user), contributors: [own])
       document('Copied Fatwa', user: own)
       sign_in own
       expect(rows('published')).to eq ['Copied Fatwa', 'Notes on Charity']
