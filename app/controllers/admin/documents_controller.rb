@@ -240,10 +240,10 @@ class Admin::DocumentsController < AdminController
   end
 
   def order_documents(docs)
-    columns = %w[title publisher tags topics contributor language regions updated_at]
+    columns = %w[title publisher tags topics contributor language regions reviewed updated_at]
     col = columns[params[:iSortCol_0].to_i]
     ordered = case col
-    when "title","publisher", "updated_at" then docs.order("#{col} #{sort_direction}")
+    when "title","publisher", "reviewed", "updated_at" then docs.order("#{col} #{sort_direction}")
     when "topics" then order_by_first(docs, :topics, :name)
     when "tags" then order_by_first(docs, :tags, :name)
     when "contributor" then order_by_first(docs, :contributors, :last_name)

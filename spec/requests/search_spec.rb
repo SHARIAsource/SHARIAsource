@@ -192,9 +192,9 @@ RSpec.describe 'Search', :solr, type: :request do
     end
 
     it 'sort the rows by the Reviewed column' do
-      pending('fails on main, see #114')
       deed.update_column(:reviewed, true)
       expect(rows('published', iSortCol_0: 7).last).to eq 'Waqf Deed'
+      expect(rows('published', iSortCol_0: 7, sSortDir_0: 'desc').first).to eq 'Waqf Deed'
     end
 
     it 'search the rows' do
