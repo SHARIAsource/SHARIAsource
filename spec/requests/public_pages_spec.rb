@@ -17,6 +17,12 @@ RSpec.describe 'Public pages', type: :request do
     expect(response.body.include?('href="/admin/documents/published"')).to eq signed_in
   end
 
+  # Puts the document's text behind a password.
+  def protect(document)
+    document.update!(use_content_password: true, content_password: 'invented',
+                     body: Body.new(text: '<p>The protected text.</p>'))
+  end
+
   { 'an anonymous Reader' => false, 'an Editor' => true }.each do |who, as_editor|
     context "as #{who}" do
       let(:signed_in) { as_editor }
@@ -61,6 +67,13 @@ RSpec.describe 'Public pages', type: :request do
         get "/documents/#{document.id}"
         expect_page 'Example Historical Primary Sources | SHARIAsource', 'An invented document for testing.'
         expect(response.body.include?('Edit This Document')).to eq as_editor
+      end
+
+      it 'asks for the password of a protected document and hides its text' do
+        protect document
+        get "/documents/#{document.id}"
+        expect_page 'Example Historical Primary Sources | SHARIAsource', 'A password is required to view this content'
+        expect(response.body).not_to include('The protected text.')
       end
 
       it 'renders a contributor page' do
