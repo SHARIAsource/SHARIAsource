@@ -36,6 +36,8 @@ class Admin::DocumentsController < AdminController
     document_params[:translator_ids] = create_new_attributes document_params[:translator_ids], Translator if document_params[:translator_ids].present?
 
     @document = current_user.uploaded_documents.build document_params
+    # Recorded as the reviewer if the form marks the document reviewed.
+    @document.reviewing_user = current_user
 
     # The edit form shows a content box only for a document with a body.
     @document.build_body unless @document.body
@@ -69,7 +71,8 @@ class Admin::DocumentsController < AdminController
     # This forces any edit by a non-reviewer to set reviewed to false
     update_params[:reviewed] ||= '0'
 
-    @document.reviewing_user = current_user if update_params[:reviewed] == '1'
+    # Recorded as the reviewer if the form marks the document reviewed.
+    @document.reviewing_user = current_user
 
     prev_state = @document.published
     if @document.update update_params

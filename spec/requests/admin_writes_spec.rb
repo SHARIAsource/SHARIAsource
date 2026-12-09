@@ -426,12 +426,19 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'records who marked a document reviewed' do
-      pending('fails on main, see #98')
       # Only an Editor who is also an admin sees the box.
       editor.update!(is_admin: true)
       patch "/admin/documents/#{document.id}", params: { document: fields.merge(reviewed: '1') }
       expect(document.reload.reviewed).to be true
       expect(document.document_reviews.map(&:user)).to eq [editor]
+    end
+
+    it 'records who marked a new document reviewed' do
+      editor.update!(is_admin: true)
+      post '/admin/documents', params: { commit: 'Save and return to menu', document: fields.merge(reviewed: '1') }
+      saved = Document.find_by!(title: 'Example New Document')
+      expect(saved.reviewed).to be true
+      expect(saved.document_reviews.map(&:user)).to eq [editor]
     end
 
     it 'deletes a document' do

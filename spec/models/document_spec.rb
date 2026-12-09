@@ -71,9 +71,6 @@ describe Document do
 
     context 'a not-reviewed document gets flagged as reviewed' do
       it 'creates a DocumentReview object' do
-        # log_review reads `changes` in after_save, which Rails 5.1 and
-        # later have already cleared by then. No issue filed yet.
-        pending('fails on main, see #98')
         user = create(:user)
         document = create(:document)
 
@@ -81,6 +78,7 @@ describe Document do
         expect {
           document.update! reviewed: true
         }.to change { document.reload.document_reviews.count }.by(1)
+        expect(document.document_reviews.last.user).to eq user
       end
     end
 
