@@ -188,9 +188,17 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'makes the slug from the name when the slug box is empty' do
-      pending('fails on main, see #120')
       post '/admin/projects', params: { project: fields.merge(slug: '') }
+      # A second one would collide with an empty slug.
+      post '/admin/projects', params: { project: fields.merge(name: 'Example Project 5', slug: '') }
       expect(Project.find_by!(name: 'Example Project 4').slug).to eq 'example-project-4'
+      expect(Project.find_by!(name: 'Example Project 5').slug).to eq 'example-project-5'
+    end
+
+    it 'makes the slug from the name when the slug box is cleared' do
+      project = Project.find_by!(name: 'Example Project 1')
+      patch "/admin/projects/#{project.slug}", params: { project: fields.merge(slug: '') }
+      expect(project.reload.slug).to eq 'example-project-4'
     end
 
     it 'updates a project and the roles of its people' do
