@@ -135,6 +135,17 @@ RSpec.describe 'Public pages', type: :request do
           .to raise_error(ActiveRecord::RecordNotFound)
       end
 
+      # The admin's quick-create box saves no search terms when its URL has
+      # none.
+      it 'renders a project page with a named filter that has no search terms' do
+        project = Project.find_by!(name: 'Example Project 1')
+        filter = NamedFilter.create!(name: 'Example Filter', q: nil, project: project)
+        get "/projects/#{project.slug}"
+        expect_page 'Example Project 1 | SHARIAsource', '0 results'
+        get "/projects/#{project.slug}", params: { named_filter_id: [filter.id] }
+        expect_page 'Example Project 1 | SHARIAsource', '0 results'
+      end
+
       it 'serves the documents feed' do
         get '/documents.rss'
         expect(response).to have_http_status(:ok)
