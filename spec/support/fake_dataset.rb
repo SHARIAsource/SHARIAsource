@@ -4,6 +4,7 @@
 RSpec.shared_context 'fake dataset' do
   before(:context) do
     ActiveRecord::Base.connection.begin_transaction(joinable: false)
+    Sprig.configure { |config| config.logger = Logger.new(File::NULL) }
     load Rails.root.join('db', 'seeds', 'development.rb')
     # The seeded Editor has the Editor role but not the flag the admin checks.
     User.find_by!(email: 'editor@example.org').update!(is_editor: true, accepted_terms: true)
