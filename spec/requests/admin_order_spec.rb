@@ -1,10 +1,10 @@
 require 'rails_helper'
 
 # The order of the admin's ordered lists. Each row has move up and move
-# down links, and most lists have a link that sorts them by name and some
-# one that sorts them by date. jquery_ujs sends each link as a PUT with
-# the link's data-params as its fields; these examples read the links
-# from the index page and send them the same way.
+# down links. Most lists also have a link that sorts them by name, and
+# some a link that sorts them by date. jquery_ujs sends each link as a
+# PUT with the link's data-params as its fields; these examples read the
+# links from the index page and send them the same way.
 RSpec.describe 'Admin list order', type: :request do
   include_context 'fake dataset'
 
