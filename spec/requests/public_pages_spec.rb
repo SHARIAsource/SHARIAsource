@@ -86,18 +86,18 @@ RSpec.describe 'Public pages', type: :request do
         expect(response.body).to include(%(src="#{with_image.reload.image.corner_cut.url}"))
       end
 
-      it 'renders a project page' do
+      # See #100: a project without a description made the page answer 500.
+      it 'renders a project page when the project has no description' do
         project = Project.find_by!(name: 'Example Project 1')
-        # The seeds leave the description nil; the admin form saves "".
-        project.update!(description: '<p>An invented project.</p>')
+        expect(project.description).to be_nil
         get "/projects/#{project.slug}"
-        expect_page 'Example Project 1 | SHARIAsource', 'An invented project.'
+        expect_page 'Example Project 1 | SHARIAsource', 'Project Profile'
+        expect(response.body).not_to include('Show More')
         expect(response.body.include?('Edit This Project')).to eq as_editor
       end
 
       it 'renders a project page filtered by a named filter' do
         project = Project.find_by!(name: 'Example Project 1')
-        project.update!(description: '<p>An invented project.</p>')
         filter = NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project)
         # The project page's filter boxes send the ids as a list.
         get "/projects/#{project.slug}", params: { named_filter_id: [filter.id] }

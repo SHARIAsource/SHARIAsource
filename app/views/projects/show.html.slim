@@ -103,7 +103,7 @@
         span Documents #{ icon('caret-down') }
 
   .row.truncaters
-    - unless @project.description.empty?
+    - unless @project.description.blank?
       br
       .show-more-description Show More
       .show-less-description Show Less
