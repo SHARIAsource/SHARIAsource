@@ -22,8 +22,9 @@ jobs:
       # Document pages queue a Sidekiq job, and /sidekiq reads Redis.
       redis:
         image: redis:7-alpine
+    # All gem groups install: sunspot_solr, which runs Solr for the search
+    # specs, is in the development group.
     env:
-      BUNDLE_WITHOUT: development
       RAILS_ENV: test
       DATABASE_URL: postgres://postgres:postgres@postgres/shariasource_test
       REDIS_URL: redis://redis:6379/0
@@ -36,18 +37,19 @@ jobs:
         node-version: 22
     # bullseye packages moved off deb.debian.org to archive.debian.org.
     # The PDF spec turns pages into images: ImageMagick needs Ghostscript
-    # and the PDF read right, as in the production Dockerfile.
-    - name: Install Ghostscript
+    # and the PDF read right, as in the production Dockerfile. Solr needs
+    # Java.
+    - name: Install Ghostscript and Java
       run: |
         sed -i 's|deb.debian.org/debian|archive.debian.org/debian|' /etc/apt/sources.list
         sed -i '/security/d;/bullseye-updates/d' /etc/apt/sources.list
         apt-get update
-        apt-get install -y --no-install-recommends ghostscript
+        apt-get install -y --no-install-recommends ghostscript default-jre-headless
         sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/' /etc/ImageMagick-6/policy.xml
     - uses: actions/cache@v6
       with:
         path: /usr/local/bundle
-        key: gems-rspec-${{ hashFiles('Gemfile.lock') }}
+        key: gems-rspec-all-groups-${{ hashFiles('Gemfile.lock') }}
     - name: Install gems
       run: |
         gem install bundler:2.4.15
@@ -59,5 +61,13 @@ jobs:
     # db/schema.rb is behind the migrations, so migrate rather than load it.
     - name: Create the database
       run: bundle exec rake db:create db:migrate
+    # The search specs look for Solr at SOLR_HOST and SOLR_PORT, which
+    # default to localhost:8983. sunspot_solr's installer fails unless
+    # solr/ already exists.
+    - name: Start Solr
+      run: |
+        mkdir -p solr/pids/test
+        bundle exec rake sunspot:solr:start
+        curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 2 'http://localhost:8983/solr/test/select?q=*:*'
     - name: Run rspec
       run: bundle exec rspec

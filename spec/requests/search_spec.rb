@@ -1,0 +1,293 @@
+require 'rails_helper'
+
+# Search against a real Solr: what a Reader finds on the search page and on
+# contributor and project pages, and the rows of the admin document tables.
+# The :solr tag gives each example an empty index; see rails_helper.rb.
+RSpec.describe 'Search', :solr, type: :request do
+  # An admin Editor: the admin tables show such a user every document.
+  let(:editor) { create(:user, is_editor: true, is_admin: true, accepted_terms: true) }
+
+  # Saves a published document, which indexes it.
+  def document(title, **attrs)
+    create(:document, title: title, summary: 'An invented document.', published: true, **attrs)
+  end
+
+  # Commits what the example indexed, as the end of a request does in the
+  # app, then returns the result titles of a page, in order.
+  def titles(path, **params)
+    Sunspot.commit
+    get path, params: params
+    expect(response).to have_http_status(:ok)
+    Nokogiri::HTML(response.body).css('.result-list .result h2 a').map(&:text)
+  end
+
+  describe 'a document on the search page' do
+    let!(:treatise) do
+      document('Treatise on Inheritance', body: Body.new(text: '<p>The estate passes to the heirs.</p>'))
+    end
+
+    before { document('Manual of Prayer') }
+
+    it 'is found by a word of its title or of its text' do
+      expect(titles('/search', q: 'inheritance')).to eq ['Treatise on Inheritance']
+      expect(titles('/search', q: 'heirs')).to eq ['Treatise on Inheritance']
+      expect(titles('/search', q: '')).to contain_exactly('Treatise on Inheritance', 'Manual of Prayer')
+    end
+
+    it 'is found by the text of its pages when it is a scan' do
+      page = Page.new(number: 1, body: Body.new(text: 'A waqf for the mosque.'))
+      document('Register of Endowments', document_style: 'scan', pages: [page])
+      # Results show the first page's thumbnail. Set the stored file name
+      # directly, so no real image is needed.
+      page.update_column(:image, 'scan.png')
+      expect(titles('/search', q: 'mosque')).to eq ['Register of Endowments']
+    end
+
+    it 'is found by its new title, and not its old one, once an Editor changes it' do
+      sign_in editor
+      patch "/admin/documents/#{treatise.id}", params: { document: { title: 'Treatise on Bequests' } }
+      expect(response).to redirect_to('/admin/documents/published')
+      expect(titles('/search', q: 'bequests')).to eq ['Treatise on Bequests']
+      expect(titles('/search', q: 'inheritance')).to eq []
+    end
+
+    it 'leaves the results when an Editor unpublishes it' do
+      sign_in editor
+      patch "/admin/documents/#{treatise.id}", params: { document: { published: '0' } }
+      expect(titles('/search', q: 'inheritance')).to eq []
+      expect(titles('/search', q: '')).to eq ['Manual of Prayer']
+    end
+
+    it 'leaves the results when an Editor deletes it' do
+      sign_in editor
+      delete "/admin/documents/#{treatise.id}"
+      expect(titles('/search', q: 'inheritance')).to eq []
+      expect(titles('/search', q: '')).to eq ['Manual of Prayer']
+    end
+
+    it 'is never listed while unpublished' do
+      document('Draft Fatwa', published: false)
+      expect(titles('/search', q: 'fatwa')).to eq []
+    end
+  end
+
+  describe 'filters on the search page' do
+    let!(:deed) do
+      document('Waqf Deed',
+               authors: [Author.create!(name: 'Zubayr')], topics: [Topic.create!(name: 'Endowments')],
+               themes: [Theme.create!(name: 'Property')], regions: [Region.create!(name: 'Anatolia')],
+               eras: [Era.create!(name: 'Ottomans')], gregorian_year: 1850, gregorian_month: 6, gregorian_day: 15)
+    end
+    let!(:fatwa) do
+      document('Fatwa on Coinage',
+               authors: [Author.create!(name: 'Ahmad')], topics: [Topic.create!(name: 'Money')],
+               themes: [Theme.create!(name: 'Commerce')], regions: [Region.create!(name: 'Egypt')],
+               eras: [Era.create!(name: 'Khedivate')], gregorian_year: 1950, gregorian_month: 6, gregorian_day: 15)
+    end
+
+    it 'find both documents when none is set' do
+      expect(titles('/search', q: 'invented')).to contain_exactly('Waqf Deed', 'Fatwa on Coinage')
+    end
+
+    # The checkboxes and the contributor list send ids as lists.
+    {
+      'document type' => ->(doc) { { document_type: [doc.document_type_id] } },
+      'language' => ->(doc) { { language: [doc.language_id] } },
+      'contributor' => ->(doc) { { contributor: doc.contributor_ids } },
+      'topic' => ->(doc) { { topic: doc.topic_ids } },
+      'theme' => ->(doc) { { theme: doc.theme_ids } },
+      'region' => ->(doc) { { region: doc.region_ids } },
+      'era' => ->(doc) { { era: doc.era_ids } }
+    }.each do |name, filter|
+      it "narrow the results by #{name}" do
+        expect(titles('/search', q: 'invented', **filter.call(deed))).to eq ['Waqf Deed']
+        expect(titles('/search', q: 'invented', **filter.call(fatwa))).to eq ['Fatwa on Coinage']
+      end
+    end
+
+    it 'narrow the results by CE dates, written mm/dd/yyyy' do
+      expect(titles('/search', q: '', date_format: 'ce', date_from: '01/01/1900', date_to: '12/31/1999'))
+        .to eq ['Fatwa on Coinage']
+      expect(titles('/search', q: '', date_format: 'ce', date_from: '01/01/1800', date_to: '06/15/1850'))
+        .to eq ['Waqf Deed']
+    end
+
+    it 'narrow the results by AH dates, written yyyy/mm/dd' do
+      # 15 June 1850 and 15 June 1950 fall in AH 1266 and AH 1369.
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1300/01/01', date_to: '1399/12/29'))
+        .to eq ['Fatwa on Coinage']
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1200/01/01', date_to: '1266/12/29'))
+        .to eq ['Waqf Deed']
+    end
+
+    it 'keep a document dated on the first day of the range' do
+      pending('fails on main, see #111')
+      expect(titles('/search', q: '', date_format: 'ce', date_from: '06/15/1950', date_to: '06/15/1950'))
+        .to eq ['Fatwa on Coinage']
+    end
+
+    it 'sort the results by date or by author' do
+      expect(titles('/search', q: '', sort: 'oldest')).to eq ['Waqf Deed', 'Fatwa on Coinage']
+      expect(titles('/search', q: '', sort: 'recent')).to eq ['Fatwa on Coinage', 'Waqf Deed']
+      expect(titles('/search', q: '', sort: 'author')).to eq ['Fatwa on Coinage', 'Waqf Deed']
+    end
+  end
+
+  describe 'the admin document tables' do
+    # Saved first, so it was updated least recently.
+    let!(:deed) do
+      document('Waqf Deed',
+               publisher: 'Bursa Court', tags: [Tag.create!(name: 'deed')],
+               topics: [Topic.create!(name: 'Endowments')], regions: [Region.create!(name: 'Anatolia')])
+    end
+
+    before do
+      document('Fatwa on Coinage', publisher: 'Azhar Press')
+      document('Letter to the Qadi', publisher: 'City Archive')
+      document('Sermon on Charity', publisher: 'Damascus Library')
+      document('Draft Treatise', published: false)
+      sign_in editor
+    end
+
+    # The table's JSON for its default query: the first ten rows by title.
+    def table(list, **params)
+      Sunspot.commit
+      get "/admin/documents/#{list}.json", params: {
+        sEcho: 3, iDisplayStart: 0, iDisplayLength: 10, iSortCol_0: 0, sSortDir_0: 'asc'
+      }.merge(params)
+      expect(response).to have_http_status(:ok)
+      response.parsed_body
+    end
+
+    def rows(list, **params)
+      table(list, **params)['aaData'].map(&:first)
+    end
+
+    it 'list published and unpublished documents apart' do
+      expect(table('published')).to include('sEcho' => 3, 'iTotalRecords' => 4, 'iTotalDisplayRecords' => 4)
+      expect(rows('published')).to eq ['Fatwa on Coinage', 'Letter to the Qadi', 'Sermon on Charity', 'Waqf Deed']
+      expect(table('unpublished')).to include('iTotalRecords' => 1, 'iTotalDisplayRecords' => 1)
+      expect(rows('unpublished')).to eq ['Draft Treatise']
+    end
+
+    it 'fill a row with the columns the table heads name' do
+      row = table('published', sSearch: 'waqf')['aaData'].first
+      expect(row.first(7)).to eq ['Waqf Deed', 'Bursa Court', 'deed', 'Endowments', 'John Al Doe',
+                                  deed.language.name, 'Anatolia']
+      expect(row[9]).to include(%(href="/admin/documents/#{deed.id}/edit"))
+    end
+
+    it 'page through the rows' do
+      expect(table('published', iDisplayStart: 2, iDisplayLength: 2)).to include('iTotalDisplayRecords' => 4)
+      expect(rows('published', iDisplayStart: 2, iDisplayLength: 2)).to eq ['Sermon on Charity', 'Waqf Deed']
+    end
+
+    it 'sort the rows by a column, either way' do
+      expect(rows('published', sSortDir_0: 'desc'))
+        .to eq ['Waqf Deed', 'Sermon on Charity', 'Letter to the Qadi', 'Fatwa on Coinage']
+      expect(rows('published', iSortCol_0: 1))
+        .to eq ['Fatwa on Coinage', 'Waqf Deed', 'Letter to the Qadi', 'Sermon on Charity']
+      expect(rows('published', iSortCol_0: 8, sSortDir_0: 'desc'))
+        .to eq ['Sermon on Charity', 'Letter to the Qadi', 'Fatwa on Coinage', 'Waqf Deed']
+    end
+
+    it 'sort the rows by the Reviewed column' do
+      pending('fails on main, see #114')
+      deed.update_column(:reviewed, true)
+      expect(rows('published', iSortCol_0: 7).last).to eq 'Waqf Deed'
+    end
+
+    it 'search the rows' do
+      expect(table('published', sSearch: 'coinage')).to include('iTotalRecords' => 4, 'iTotalDisplayRecords' => 1)
+      expect(rows('published', sSearch: 'coinage')).to eq ['Fatwa on Coinage']
+    end
+
+    it 'show an Editor who is not an admin only the documents they added or contributed' do
+      own = create(:user, is_editor: true, accepted_terms: true)
+      # One they contributed to but did not add, and one they added but did
+      # not contribute to.
+      document('Notes on Charity', user: create(:user), contributors: [own])
+      document('Copied Fatwa', user: own)
+      sign_in own
+      expect(rows('published')).to eq ['Copied Fatwa', 'Notes on Charity']
+    end
+
+    it 'keep every document when sorted by topic or region' do
+      pending('fails on main, see #113')
+      expect(rows('published', iSortCol_0: 3)).to contain_exactly(
+        'Fatwa on Coinage', 'Letter to the Qadi', 'Sermon on Charity', 'Waqf Deed'
+      )
+      expect(rows('published', iSortCol_0: 6)).to contain_exactly(
+        'Fatwa on Coinage', 'Letter to the Qadi', 'Sermon on Charity', 'Waqf Deed'
+      )
+    end
+  end
+
+  describe 'a contributor page' do
+    let(:contributor) { create(:user, first_name: 'Layla', last_name: 'Hasan') }
+
+    it 'lists the published documents the contributor contributed' do
+      document('Waqf Deed', contributors: [contributor])
+      document('Fatwa on Coinage', contributors: [contributor])
+      document('Draft Treatise', contributors: [contributor], published: false)
+      document('Letter to the Qadi')
+      expect(titles("/contributors/#{contributor.id}")).to contain_exactly('Waqf Deed', 'Fatwa on Coinage')
+    end
+
+    context 'whose user has an author record' do
+      let(:author) { Author.create!(name: 'Layla Hasan', user: contributor) }
+
+      it 'lists the documents written or edited under the contributor name' do
+        document('Commentary on a Register', authors: [author])
+        document('Edited Sermons', editors: [Editor.create!(name: 'Layla Hasan')])
+        document('Letter to the Qadi')
+        expect(titles("/contributors/#{contributor.id}")).to contain_exactly('Commentary on a Register', 'Edited Sermons')
+      end
+
+      it 'lists the documents those writings reference' do
+        pending('fails on main, see #112')
+        source = document('Court Register')
+        document('Commentary on a Register', authors: [author], referenced_documents: [source])
+        expect(titles("/contributors/#{contributor.id}")).to contain_exactly('Commentary on a Register', 'Court Register')
+      end
+    end
+  end
+
+  describe 'a project page' do
+    let(:project) { Project.create!(name: 'Endowments', description: '<p>About endowments.</p>', published: true) }
+    let(:topic) { Topic.create!(name: 'Endowments') }
+    let(:region) { Region.create!(name: 'Anatolia') }
+
+    # With an empty query, as the admin form saves one. Saved without
+    # validation: see spec/models/named_filter_spec.rb.
+    def named_filter(**attrs)
+      NamedFilter.new(name: 'Filter', q: '', project: project, **attrs).tap { |filter| filter.save!(validate: false) }
+    end
+
+    it 'lists the published documents of its filters, by filter and then by title' do
+      named_filter(topic: topic, priority: 1)
+      named_filter(region: region, priority: 2)
+      document('Waqf Deed', topics: [topic])
+      document('Bequest Register', topics: [topic])
+      document('Court Record', regions: [region])
+      document('Draft Treatise', topics: [topic], published: false)
+      document('Letter to the Qadi')
+      expect(titles("/projects/#{project.slug}")).to eq ['Bequest Register', 'Waqf Deed', 'Court Record']
+    end
+
+    it 'leaves out the documents a filter excludes' do
+      deed = document('Waqf Deed', topics: [topic])
+      document('Bequest Register', topics: [topic])
+      named_filter(topic: topic, named_filter_excluded_documents: [deed])
+      expect(titles("/projects/#{project.slug}")).to eq ['Bequest Register']
+    end
+
+    it 'lists five documents to a page' do
+      named_filter(topic: topic)
+      names = %w[Alpha Beta Gamma Delta Epsilon Zeta].map { |name| "Deed #{name}" }
+      names.each { |name| document(name, topics: [topic]) }
+      expect(titles("/projects/#{project.slug}")).to eq names.sort.first(5)
+      expect(titles("/projects/#{project.slug}", page: 2)).to eq names.sort.last(1)
+    end
+  end
+end
