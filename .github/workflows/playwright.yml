@@ -103,6 +103,7 @@ jobs:
     - name: Build the images
       run: |
         docker compose build
+        docker build --target build -t portal-build .
     # --wait returns once the worker's heartbeat check passes.
     - name: Start the stack
       run: |
@@ -130,6 +131,21 @@ jobs:
       run: npx playwright test
       env:
         BASE_URL: http://localhost:8080
+    # The specs need the test gems, which the production image leaves out,
+    # so they run in its build stage, where an empty BUNDLE_WITHOUT adds
+    # them. Like the worker they join web's network. They empty the index,
+    # so they get a Solr core of their own, and they queue jobs in another
+    # Redis database, so the worker leaves them alone.
+    - name: Run the search specs against the Solr image
+      run: |
+        docker compose exec -T solr solr create_core -c test -d /opt/solr/server/solr/configsets/sunspot
+        cp config/database.example.yml config/database.yml
+        cp config/secrets.example.yml config/secrets.yml
+        docker run --rm --network "container:$(docker compose ps -q web)" -v "$PWD:/app" \
+          -e CI -e RAILS_ENV=test -e BUNDLE_WITHOUT= \
+          -e DATABASE_URL=postgres://postgres:postgres@db/shariasource_test \
+          -e REDIS_URL=redis://localhost:6379/1 \
+          portal-build sh -c 'bundle install && bundle exec rake db:create db:migrate && bundle exec rspec spec/requests/search_spec.rb'
     - name: Show the logs of the stack
       if: failure()
       run: docker compose logs
