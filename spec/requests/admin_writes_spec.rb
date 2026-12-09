@@ -188,7 +188,7 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'makes the slug from the name when the slug box is empty' do
-      pending('friendly_id makes a slug only when it is nil, and the form sends an empty one')
+      pending('fails on main, see #120')
       post '/admin/projects', params: { project: fields.merge(slug: '') }
       expect(Project.find_by!(name: 'Example Project 4').slug).to eq 'example-project-4'
     end
@@ -262,7 +262,7 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'returns to the list after saving an account with no author' do
-      pending('update_author returns nil when the form has no author, so the save renders the form again')
+      pending('fails on main, see #121')
       patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'contributor@example.org') }
       expect(response).to redirect_to('/admin/users')
     end
@@ -339,7 +339,7 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'keeps the content typed into a new document' do
-      pending('Admin::DocumentsController#create calls build_body after the form has built the body, which drops it')
+      pending('fails on main, see #118')
       expect(create_document.body.text).to eq '<p>Invented content.</p>'
     end
 
@@ -366,7 +366,7 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'keeps a document behind its password when a list button unpublishes it' do
-      pending('update sets use_content_password from the content_password field, which the list buttons do not send')
+      pending('fails on main, see #119')
       document.update!(use_content_password: true, content_password: 'example1')
       patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
       expect(document.reload).to have_attributes(published: false, use_content_password: true)

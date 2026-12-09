@@ -40,7 +40,7 @@ RSpec.describe 'Accounts', type: :request do
   end
 
   it 'signs up a new account' do
-    pending('a new User needs a collaborator and a role, which the sign-up form does not ask for')
+    pending('fails on main, see #124')
     post '/users', params: {
       user: { email: 'new-reader@example.org', first_name: 'Example', last_name: 'Reader',
               password: 'newpassword', password_confirmation: 'newpassword' }

@@ -53,7 +53,7 @@ RSpec.describe 'Admin list order', type: :request do
       # These two controllers look the row up by params[:tag_id], but the
       # route names the parameter topic_id or theme_id.
       let(:move_fault) do
-        "Admin::#{model.name.pluralize}Controller#sort reads params[:tag_id]" if [Topic, Theme].include?(model)
+        'fails on main, see #122' if [Topic, Theme].include?(model)
       end
 
       it 'moves a row up' do
@@ -75,7 +75,7 @@ RSpec.describe 'Admin list order', type: :request do
       if by_name
         it 'sorts the list by name' do
           if by_name == 'Name'
-            pending('the Name heading links to /admin/<list>/<model>/sort, not to the sort_name route')
+            pending('fails on main, see #123')
           end
           expect_shuffled rows, :name
           click "/admin/#{path}", by_name
