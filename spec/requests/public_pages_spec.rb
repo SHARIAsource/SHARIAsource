@@ -193,5 +193,20 @@ RSpec.describe 'Public pages', type: :request do
       expect_page 'Example Contemporary Primary Sources | SHARIAsource', 'An invented document for testing.'
       expect(response.body).to include('Edit This Document')
     end
+
+    it 'renders a published document they did not contribute' do
+      sign_in contributor
+      get "/documents/#{document.id}"
+      expect_page 'Example Historical Primary Sources | SHARIAsource', 'An invented document for testing.'
+      expect(response.body).not_to include('Edit This Document')
+    end
+
+    it 'asks for the password of a protected document and hides its text' do
+      protect document
+      sign_in contributor
+      get "/documents/#{document.id}"
+      expect_page 'Example Historical Primary Sources | SHARIAsource', 'A password is required to view this content'
+      expect(response.body).not_to include('The protected text.')
+    end
   end
 end

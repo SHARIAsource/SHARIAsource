@@ -447,7 +447,8 @@ class Document < ActiveRecord::Base
   end
 
   def viewable_by?(user)
-    return published? if user.nil?
+    return true if published?
+    return false if user.nil?
 
     user.is_superuser? || user.is_editor? || self.user == user || contributors.include?(user)
   end
