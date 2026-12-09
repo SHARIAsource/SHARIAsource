@@ -36,7 +36,7 @@ gem 'ranked-model'
 gem 'rmagick', '~> 2.16.0'
 # gem 'sassc-rails'
 gem 'sass-rails'
-gem 'sidekiq', '< 4'
+gem 'sidekiq', '~> 7.3'
 gem 'simple_form', '~> 4'
 gem 'sinatra', require: nil
 gem 'slim-rails'
