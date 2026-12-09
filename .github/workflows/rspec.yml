@@ -58,9 +58,19 @@ jobs:
       run: |
         cp config/database.example.yml config/database.yml
         cp config/secrets.example.yml config/secrets.yml
-    # db/schema.rb is behind the migrations, so migrate rather than load it.
+    # Migrating an empty database writes db/schema.rb again, so a change to
+    # it means the file has drifted from the migrations. To fix that, run
+    # the migrations from empty on this Postgres version and commit the
+    # file they write. The specs run on a database loaded from the file.
+    - name: Check that db/schema.rb matches the migrations
+      env:
+        DATABASE_URL: postgres://postgres:postgres@postgres/schema_check
+      run: |
+        cp db/schema.rb /tmp/schema.rb
+        bundle exec rake db:create db:migrate
+        diff -u /tmp/schema.rb db/schema.rb
     - name: Create the database
-      run: bundle exec rake db:create db:migrate
+      run: bundle exec rake db:create db:schema:load
     # The search specs look for Solr at SOLR_HOST and SOLR_PORT, which
     # default to localhost:8983. sunspot_solr's installer fails unless
     # solr/ already exists.
@@ -71,3 +81,10 @@ jobs:
         curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 2 'http://localhost:8983/solr/test/select?q=*:*'
     - name: Run rspec
       run: bundle exec rspec
+    # Fails on any advisory that .bundler-audit.yml does not list. --update
+    # fetches the newest advisories, so a new one fails the job until its
+    # gem is updated or it is listed there with its reason.
+    - name: Audit the gems
+      run: |
+        gem install bundler-audit -v 0.9.2
+        bundle-audit check --update
