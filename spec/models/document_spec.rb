@@ -116,4 +116,21 @@ describe Document do
 
   end
 
+  describe '#txt_to_html' do
+    it 'renders page text as HTML paragraphs' do
+      expect(Document.new.txt_to_html('Some text')).to eq "<p>Some text</p>\n"
+    end
+
+    it 'marks Arabic paragraphs right to left' do
+      expect(Document.new.txt_to_html('نص عربي')).to include('<p class="rtl">')
+    end
+
+    # Page text comes from uploaded PDFs, so it must not be able to choose a
+    # template file for the converter to read.
+    it 'ignores a template option set inside the text' do
+      text = %({::options template="#{Rails.root.join('Gemfile')}" /}\nSome text)
+      expect(Document.new.txt_to_html(text)).not_to include('rubygems.org')
+    end
+  end
+
 end

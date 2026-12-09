@@ -212,7 +212,8 @@ GEM
       actionpack (>= 3.0.0)
       activesupport (>= 3.0.0)
     kgio (2.11.4)
-    kramdown (1.4.2)
+    kramdown (2.6.1)
+      rexml (>= 3.4.4)
     leaflet-rails (1.9.3)
       rails (>= 4.2.0)
     listen (3.8.0)
@@ -473,7 +474,7 @@ DEPENDENCIES
   jquery-datatables-rails (~> 3.3.0)
   jquery-rails
   jquery-ui-rails
-  kramdown (~> 1.4.1)
+  kramdown (~> 2.3)
   leaflet-rails
   listen
   loofah (~> 2.19.1)
