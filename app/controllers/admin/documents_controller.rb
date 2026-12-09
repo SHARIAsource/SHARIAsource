@@ -38,6 +38,8 @@ class Admin::DocumentsController < AdminController
     @document = current_user.uploaded_documents.build document_params
     # Recorded as the reviewer if the form marks the document reviewed.
     @document.reviewing_user = current_user
+    # Claims the files that the form's upload box sent with the form's token.
+    @document.attached_file_token = params[:authenticity_token]
 
     # The edit form shows a content box only for a document with a body.
     @document.build_body unless @document.body

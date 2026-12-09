@@ -114,7 +114,6 @@ RSpec.describe 'Admin uploads', type: :request do
   # saved yet claims the files with that token when it is saved.
   describe 'an attached file' do
     it 'is attached to a saved record' do
-      pending('fails on main, see #90')
       page = Misc.find_by!(slug: 'about')
       post "/admin/attached_files?id=#{page.id}&type=Misc", params: {
         authenticity_token: 'example-token', token: 'example-token', name: 'tiny.png', file: upload(image, 'image/png')
@@ -126,7 +125,6 @@ RSpec.describe 'Admin uploads', type: :request do
     end
 
     it 'is claimed by a new record when it is saved' do
-      pending('fails on main, see #90')
       post '/admin/attached_files?type=Misc', params: {
         authenticity_token: 'example-token', token: 'example-token', name: 'tiny.png', file: upload(image, 'image/png')
       }
@@ -135,6 +133,24 @@ RSpec.describe 'Admin uploads', type: :request do
         authenticity_token: 'example-token', misc: { title: 'Example Page', slug: 'example-page', body: '' }
       }
       attached = Misc.find_by!(slug: 'example-page').attached_files.to_a
+      expect(attached.size).to eq 1
+      expect(stored(attached.first.file)).to eq File.binread(image)
+    end
+
+    it 'is claimed by a new document when it is saved' do
+      post '/admin/attached_files?type=Document', params: {
+        authenticity_token: 'example-token', token: 'example-token', name: 'tiny.png', file: upload(image, 'image/png')
+      }
+      expect(response).to have_http_status(:ok)
+      post '/admin/documents', params: {
+        authenticity_token: 'example-token',
+        document: {
+          title: 'Example Document', document_style: 'noscan', document_type_id: DocumentType.first.id.to_s,
+          language_id: Language.first.id.to_s, reference_type_id: ReferenceType.first.id.to_s,
+          contributor_ids: [editor.id.to_s], content_password: '', body_attributes: { text: '' }
+        }
+      }
+      attached = Document.find_by!(title: 'Example Document').attached_files.to_a
       expect(attached.size).to eq 1
       expect(stored(attached.first.file)).to eq File.binread(image)
     end
