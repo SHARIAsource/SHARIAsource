@@ -242,15 +242,31 @@ class Admin::DocumentsController < AdminController
   def order_documents(docs)
     columns = %w[title publisher tags topics contributor language regions updated_at]
     col = columns[params[:iSortCol_0].to_i]
-    case col
+    ordered = case col
     when "title","publisher", "updated_at" then docs.order("#{col} #{sort_direction}")
-    when "topics" then docs.joins(:topics).order("topics.name #{sort_direction}")
-    when "tags" then docs.includes(:tags).order("tags.name #{sort_direction}")
-    when "contributor" then docs.joins(:contributors).order("users.last_name #{sort_direction}")
+    when "topics" then order_by_first(docs, :topics, :name)
+    when "tags" then order_by_first(docs, :tags, :name)
+    when "contributor" then order_by_first(docs, :contributors, :last_name)
     when "language" then docs.joins(:language).order("languages.name #{sort_direction}")
-    when "regions" then docs.joins(:regions).order("regions.name #{sort_direction}")
+    when "regions" then order_by_first(docs, :regions, :name)
     else docs.order("updated_at #{sort_direction}")
     end
+    # Without a unique last key, PostgreSQL may order tied rows differently
+    # for each page, so a row could show on two pages and another on none.
+    ordered.order(id: sort_direction)
+  end
+
+  # Orders by the first value, alphabetically, that a document's related
+  # records hold in a column. A join would drop a document with no such
+  # records and repeat one with several, which changes the rows and the
+  # count. A document with none sorts last, or first when descending.
+  def order_by_first(docs, association, column)
+    link = Document.reflect_on_association(association)
+    table = link.klass.table_name
+    first = "SELECT MIN(#{table}.#{column}) FROM #{table} " \
+            "JOIN #{link.join_table} ON #{link.join_table}.#{link.association_foreign_key} = #{table}.id " \
+            "WHERE #{link.join_table}.#{link.foreign_key} = documents.id"
+    docs.order(Arel.sql("(#{first}) #{sort_direction}"))
   end
 
   def sort_direction

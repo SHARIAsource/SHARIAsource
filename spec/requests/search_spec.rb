@@ -212,14 +212,37 @@ RSpec.describe 'Search', :solr, type: :request do
       expect(rows('published')).to eq ['Copied Fatwa', 'Notes on Charity']
     end
 
-    it 'keep every document when sorted by topic or region' do
-      pending('fails on main, see #113')
-      expect(rows('published', iSortCol_0: 3)).to contain_exactly(
-        'Fatwa on Coinage', 'Letter to the Qadi', 'Sermon on Charity', 'Waqf Deed'
-      )
-      expect(rows('published', iSortCol_0: 6)).to contain_exactly(
-        'Fatwa on Coinage', 'Letter to the Qadi', 'Sermon on Charity', 'Waqf Deed'
-      )
+    it 'keep every document, once, when sorted by any column', :aggregate_failures do
+      # Two of each, which a join would list twice.
+      document('Register of Waqfs',
+               tags: [Tag.create!(name: 'court'), Tag.create!(name: 'waqf')],
+               topics: [Topic.create!(name: 'Courts'), Topic.create!(name: 'Waqfs')],
+               regions: [Region.create!(name: 'Cairo'), Region.create!(name: 'Damascus')],
+               contributors: [create(:user), create(:user)])
+      every = rows('published')
+      (0..8).each do |column|
+        %w[asc desc].each do |direction|
+          # Two rows to a page, so that a document listed on two pages shows.
+          pages = [0, 2, 4].map do |start|
+            table('published', iSortCol_0: column, sSortDir_0: direction, iDisplayStart: start, iDisplayLength: 2)
+          end
+          counts = pages.map { |page| page['iTotalDisplayRecords'] }
+          listed = pages.flat_map { |page| page['aaData'].map(&:first) }
+          expect([counts, listed.sort]).to eq([[5, 5, 5], every.sort]),
+                                           "sorted by column #{column} #{direction}: #{counts} #{listed}"
+        end
+      end
+    end
+
+    # A document sorts by the first of its topics alphabetically. Those with
+    # none sort last, or first when descending. Rows that tie keep the order
+    # the documents were added in.
+    it 'sort the rows by the first topic of each' do
+      document('Register of Waqfs', topics: [Topic.create!(name: 'Courts'), Topic.create!(name: 'Waqfs')])
+      expect(rows('published', iSortCol_0: 3))
+        .to eq ['Register of Waqfs', 'Waqf Deed', 'Fatwa on Coinage', 'Letter to the Qadi', 'Sermon on Charity']
+      expect(rows('published', iSortCol_0: 3, sSortDir_0: 'desc'))
+        .to eq ['Sermon on Charity', 'Letter to the Qadi', 'Fatwa on Coinage', 'Waqf Deed', 'Register of Waqfs']
     end
   end
 
