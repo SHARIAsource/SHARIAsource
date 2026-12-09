@@ -100,11 +100,13 @@ runtime on AWS is ADR 0007.
 The specs run in the development image:
 
 ```bash
-docker compose run --rm -T --no-deps \
+docker compose run --rm -T \
   -e RAILS_ENV=test \
   -e DATABASE_URL=postgres://postgres:postgres_pw@db:5432/shariasource_test \
   rails sh -c "bundle exec rails db:create db:migrate; bundle exec rspec"
 ```
 
-The `db` service must be up. Report failures with their output, and say
-so when a check was skipped.
+The `db` service must be up. The command starts `redis` itself. The
+search specs skip unless a Solr answers at `SOLR_HOST` and `SOLR_PORT`;
+CI runs them. Report failures with their output, and say so when a
+check was skipped.
