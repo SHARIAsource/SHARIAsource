@@ -120,10 +120,19 @@ RSpec.describe 'Search', :solr, type: :request do
         .to eq ['Waqf Deed']
     end
 
-    it 'keep a document dated on the first day of the range' do
-      pending('fails on main, see #111')
+    it 'keep a document dated on the first or the last day of the range' do
       expect(titles('/search', q: '', date_format: 'ce', date_from: '06/15/1950', date_to: '06/15/1950'))
         .to eq ['Fatwa on Coinage']
+      # 15 June 1950 is 1 Ramadan 1369.
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1369/09/01', date_to: '1369/09/01'))
+        .to eq ['Fatwa on Coinage']
+    end
+
+    it 'leave out a document dated the day before or after the range' do
+      expect(titles('/search', q: '', date_format: 'ce', date_from: '06/16/1950', date_to: '06/16/1950')).to eq []
+      expect(titles('/search', q: '', date_format: 'ce', date_from: '06/14/1950', date_to: '06/14/1950')).to eq []
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1369/09/02', date_to: '1369/09/02')).to eq []
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1369/08/29', date_to: '1369/08/29')).to eq []
     end
 
     it 'sort the results by date or by author' do
