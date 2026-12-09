@@ -2,6 +2,9 @@ default: &default
   adapter: postgresql
   pool: 5
   timeout: 5000
+  # Seconds to wait for a new connection. Without it, a connection to an
+  # address that does not answer waits until unicorn kills the worker.
+  connect_timeout: 3
 
 development:
   <<: *default
