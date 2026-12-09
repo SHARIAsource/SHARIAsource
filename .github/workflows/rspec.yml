@@ -1,0 +1,63 @@
+name: RSpec
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+jobs:
+  rspec:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    # The same image as the Playwright job; see the note there.
+    container: ruby:2.7.8-bullseye
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # Document pages queue a Sidekiq job, and /sidekiq reads Redis.
+      redis:
+        image: redis:7-alpine
+    env:
+      BUNDLE_WITHOUT: development
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@postgres/shariasource_test
+      REDIS_URL: redis://redis:6379/0
+      LANG: C.UTF-8
+    steps:
+    - uses: actions/checkout@v7
+    # The request specs compile the stylesheets, which needs a JS runtime.
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+    # bullseye packages moved off deb.debian.org to archive.debian.org.
+    # The PDF spec turns pages into images: ImageMagick needs Ghostscript
+    # and the PDF read right, as in the production Dockerfile.
+    - name: Install Ghostscript
+      run: |
+        sed -i 's|deb.debian.org/debian|archive.debian.org/debian|' /etc/apt/sources.list
+        sed -i '/security/d;/bullseye-updates/d' /etc/apt/sources.list
+        apt-get update
+        apt-get install -y --no-install-recommends ghostscript
+        sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/' /etc/ImageMagick-6/policy.xml
+    - uses: actions/cache@v6
+      with:
+        path: /usr/local/bundle
+        key: gems-rspec-${{ hashFiles('Gemfile.lock') }}
+    - name: Install gems
+      run: |
+        gem install bundler:2.4.15
+        bundle install -j4
+    - name: Configure the app
+      run: |
+        cp config/database.example.yml config/database.yml
+        cp config/secrets.example.yml config/secrets.yml
+    # db/schema.rb is behind the migrations, so migrate rather than load it.
+    - name: Create the database
+      run: bundle exec rake db:create db:migrate
+    - name: Run rspec
+      run: bundle exec rspec

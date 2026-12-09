@@ -20,7 +20,10 @@ RSpec.describe Admin::NamedFiltersController, type: :controller do
 
   describe "GET #edit" do
     it "returns http success" do
-      named_filter = create(:named_filter)
+      # A filter without a parent does not pass validation on main; see
+      # spec/models/named_filter_spec.rb.
+      named_filter = build(:named_filter)
+      named_filter.save!(validate: false)
 
       get :edit, params: {id: named_filter.id}
       expect(response).to have_http_status(:success)

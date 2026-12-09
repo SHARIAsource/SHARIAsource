@@ -26,6 +26,11 @@ Rails.application.configure do
   config.action_controller.perform_caching = false
   config.cache_store = :null_store
 
+  # The asset helpers check each asset against the precompile list, which
+  # compiles every entry. TinyMCE's skins are on that list, and the Sass
+  # compressor cannot parse their CSS, so every page with a layout fails.
+  config.assets.check_precompiled_asset = false
+
   # Raise exceptions instead of rendering exception templates.
   config.action_dispatch.show_exceptions = false
 
