@@ -11,11 +11,13 @@ xml.rss version: '2.0' do
         if document.document_style == 'scan' && document.pages.present?
           images = []
           document.pages.each do |page|
+            thumb = page.image.thumb.url
+            next unless thumb
             url = URI(root_url)
-            url.path = page.image.thumb.url
+            url.path = thumb
             images.push image_tag(url.to_s)
           end
-          xml.description images.join('')
+          xml.description images.any? ? images.join('') : 'No content provided.'
         elsif document.body && document.body.text.present?
           xml.description document.body.text
         else
