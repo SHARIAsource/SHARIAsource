@@ -22,10 +22,7 @@ RSpec.describe 'PDF pipeline', type: :request,
     PageImageUploader.enable_processing = false
   end
 
-  after do
-    document.pages.each { |page| FileUtils.rm_rf(File.dirname(page.image.path)) }
-    FileUtils.rm_rf(File.dirname(document.pdf.path))
-  end
+  after { FileUtils.rm_rf(CarrierWave::Uploader::Base.root) }
 
   it 'turns each page into an image that the document page and the feed show' do
     RegeneratePdfWorker.new.perform(document.id, false)
