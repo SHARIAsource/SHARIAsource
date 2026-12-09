@@ -241,8 +241,10 @@ class Document < ActiveRecord::Base
     lunar_hijri_date.year
   end
 
+  # A page can have no image. Like the document page's preview, use the
+  # first page that has one, and nil when none has.
   def thumb
-    pages[0] && pages[0].image.thumb
+    pages.find { |page| page.image.url }&.image&.thumb
   end
 
   def set_new_content_password

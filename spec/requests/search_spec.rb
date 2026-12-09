@@ -43,6 +43,19 @@ RSpec.describe 'Search', :solr, type: :request do
       expect(titles('/search', q: 'mosque')).to eq ['Register of Endowments']
     end
 
+    # See #138: a first page without an image made the results answer 500.
+    it 'is listed with the image of the first page that has one' do
+      pages = [1, 2].map { |number| Page.new(number: number, body: Body.new(text: 'A waqf for the mosque.')) }
+      document('Register of Endowments', document_style: 'scan', pages: pages)
+      expect(titles('/search', q: 'mosque')).to eq ['Register of Endowments']
+      expect(Nokogiri::HTML(response.body).at_css('.result-thumbnail img')).to be_nil
+
+      pages.last.update_column(:image, 'scan.png')
+      expect(titles('/search', q: 'mosque')).to eq ['Register of Endowments']
+      thumbnail = Nokogiri::HTML(response.body).at_css('.result-thumbnail img')
+      expect(thumbnail['src']).to eq pages.last.reload.image.thumb.url
+    end
+
     it 'is found by its new title, and not its old one, once an Editor changes it' do
       sign_in editor
       patch "/admin/documents/#{treatise.id}", params: { document: { title: 'Treatise on Bequests' } }
@@ -302,6 +315,14 @@ RSpec.describe 'Search', :solr, type: :request do
       names.each { |name| document(name, topics: [topic]) }
       expect(titles("/projects/#{project.slug}")).to eq names.sort.first(5)
       expect(titles("/projects/#{project.slug}", page: 2)).to eq names.sort.last(1)
+    end
+
+    # See #138.
+    it 'lists a scan whose first page has no image' do
+      named_filter(topic: topic)
+      document('Register of Endowments', topics: [topic], document_style: 'scan',
+                                         pages: [Page.new(number: 1, body: Body.new(text: 'A waqf.'))])
+      expect(titles("/projects/#{project.slug}")).to eq ['Register of Endowments']
     end
   end
 end
