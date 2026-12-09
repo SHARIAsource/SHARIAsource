@@ -1,0 +1,259 @@
+# Advisories that `bundle-audit check` skips in the rspec job. Any other
+# advisory fails the job, so a new one is either fixed or listed here
+# with the reason it cannot be fixed yet.
+#
+# (a) No fix on Ruby 2.7 with Rails 6.1. The fix needs a newer Ruby or
+#     Rails, the upgrade in #96, or a change to the app, as noted.
+# (b) Fixed by #78, which updates or removes the gems. Delete this
+#     group when #78 merges. An entry that matches nothing does not
+#     fail the check, so this file also passes on the Gemfile.lock of
+#     #78.
+#
+# Each entry is the advisory's CVE id, or its GHSA or OSVDB id when it
+# has no CVE, followed by the gem and the advisory's title. The list
+# was made against ruby-advisory-db as of 2026-12-09.
+ignore:
+  # (a) No fix on Ruby 2.7 with Rails 6.1
+
+  # Rails 6.1 gets no more fixes. Each of these is fixed only in a
+  # later Rails line, as noted per entry. See #96.
+  - GHSA-5957-c7qm-m469 # actionmailbox: Possible signature replay in Action Mailbox Mailgun ingress (fixed in 8.0.5.2)
+  - CVE-2024-54133 # actionpack: Possible Content Security Policy bypass in Action Dispatch (fixed in 7.0.8.7)
+  - GHSA-2586-8ghr-69fj # actionpack: Possible restoration of destroyed sessions in Action Dispatch CacheStore (fixed in 8.0.5.2)
+  - GHSA-gmj8-hvj3-49mw # actionpack: Missing SameSite attribute on session cookies from Action Pack session stores (fixed in 8.0.5.2)
+  - GHSA-r9jg-fmfx-2gv6 # actionpack: Possible cache poisoning in Action Pack content negotiation (fixed in 8.0.5.2)
+  - GHSA-rwvh-fw6r-pwvp # actionpack: Possible DoS vulnerability in Action Controller Live streaming (fixed in 8.0.5.2)
+  - GHSA-wm3x-v3qw-4jh3 # actionpack: Possible Strong Parameters bypass in Parameters#each_key in Action Pack (fixed in 8.0.5.2)
+  - GHSA-x6mj-8jx9-qhqv # actionpack: Possible sensitive session information leak in Active Storage proxy mode (fixed in 8.0.5.2)
+  - CVE-2026-33168 # actionview: Rails has a possible XSS vulnerability in its Action View tag helpers (fixed in 7.2.3.1)
+  - GHSA-2p2f-4rq4-gjwc # actionview: Possible XSS vulnerability in Action View text helpers (fixed in 8.0.5.2)
+  - GHSA-68p9-83h6-5wpj # actionview: Possible XSS vulnerability in Action View tag helpers (fixed in 8.0.5.2)
+  - GHSA-rq8q-p985-fjq7 # actionview: Possible XSS vulnerability in Action View strip_tags (fixed in 8.0.5.2)
+  - GHSA-v6rj-xm57-3p59 # actionview: Possible XSS vulnerability in Action View highlight helper (fixed in 8.0.5.2)
+  - CVE-2025-55193 # activerecord: Active Record logging vulnerable to ANSI escape injection (fixed in 7.1.5.2)
+  - CVE-2025-24293 # activestorage: Active Storage allowed transformation methods that were potentially unsafe (fixed in 7.1.5.2)
+  - CVE-2026-122006 # activestorage: Possible arbitrary file write and read in Active Storage image analysis (fixed in 8.0.5.2)
+  - CVE-2026-33173 # activestorage: Rails Active Storage has possible content type bypass via metadata in direct uploads (fixed in 7.2.3.1)
+  - CVE-2026-33174 # activestorage: Rails Active Storage has a possible DoS vulnerability when in proxy mode via Range requests (fixed in 7.2.3.1)
+  - CVE-2026-33195 # activestorage: Rails Active Storage has possible Path Traversal in DiskService (fixed in 7.2.3.1)
+  - CVE-2026-33202 # activestorage: Rails Active Storage has possible glob injection in its DiskService (fixed in 7.2.3.1)
+  - CVE-2026-33658 # activestorage: Rails Active Storage has a possible DoS vulnerability in proxy mode via multi-range requests (fixed in 7.2.3.1)
+  - CVE-2026-66066 # activestorage: Possible arbitrary file read and remote code execution in Active Storage variant processing (fixed in 7.2.3.2)
+  - GHSA-3f4q-8x5m-76v8 # activestorage: Possible local file disclosure in Active Storage video previews and analysis (fixed in 8.0.5.2)
+  - GHSA-3w93-6hmw-whh4 # activestorage: Unsigned Content-Type in Active Storage GCS direct uploads with cache_control (fixed in 8.0.5.2)
+  - GHSA-hfr4-8rjc-97m2 # activestorage: Possible circumvention of file size limits in Active Storage direct uploads to Google Cloud Storage (fixed in 8.0.5.2)
+  - GHSA-p2pm-g2h6-7j5j # activestorage: Possible DoS vulnerability in Active Storage filename handling (fixed in 8.0.5.2)
+  - GHSA-v924-7rp8-4mxh # activestorage: Possible arbitrary file read and remote code execution in Active Storage video previews, analysis and image processing (fixed in 8.0.5.2)
+  - CVE-2026-33169 # activesupport: Rails Active Support has a possible ReDoS vulnerability in number_to_delimited (fixed in 7.2.3.1)
+  - CVE-2026-33170 # activesupport: Rails Active Support has a possible XSS vulnerability in SafeBuffer#% (fixed in 7.2.3.1)
+  - CVE-2026-33176 # activesupport: Rails Active Support has a possible DoS vulnerability in its number helpers (fixed in 7.2.3.1)
+  - GHSA-8474-xrp6-wh69 # activesupport: Possible DoS vulnerability in Active Support safe_constantize (fixed in 8.0.5.2)
+
+  # devise: fixed only in Devise 5.0, which needs Rails 7.0. See #96.
+  - CVE-2026-32700 # devise: Confirmable "change email" race condition permits user to confirm email they have no access to
+  - CVE-2026-40295 # devise: Devise has an Open Redirect via Unvalidated `request.referrer` in Timeoutable Session Timeout Handler
+
+  # image_processing (through carrierwave): fixed only in 2.0, which
+  # needs Ruby 3.0. See #96.
+  - GHSA-jm85-wxjw-3vv5 # image_processing: Code execution through image_processing operation dispatch
+  - GHSA-v99p-m5vm-fqqc # image_processing: Command execution through MiniMagick option names
+
+  # jquery-ui-rails: fixed in 8.0, which runs on Ruby 2.7 but drops
+  # jQuery UI's buttonset(). The vendored plupload widget calls it, so
+  # #78 holds the gem at 7.0. The fix needs that widget changed first.
+  - CVE-2022-31160 # jquery-ui-rails: jQuery UI vulnerable to XSS when refreshing a checkboxradio with an HTML-like initial text label
+
+  # loofah: one is fixed in 2.25.2 and three in 2.25.3, which needs
+  # Ruby 3.2. 2.25.2 runs on Ruby 2.7 but brings two advisories of its
+  # own that only 2.25.3 fixes (GHSA-h6v6-rg66-fqj4 and
+  # GHSA-jcff-cj73-4w4f), so #78 leaves loofah at 2.19.1. See #96.
+  - CVE-2026-73490 # loofah: SVG `href` attribute bypasses local-reference restriction in Loofah
+  - GHSA-345x-3rq2-jfrm # loofah: SVG `<textPath>` and `<mpath>` bypass local-reference restriction in Loofah
+  - GHSA-m3x9-938q-5767 # loofah: CSS url() sanitization bypass via escaped parentheses in Loofah
+  - GHSA-mf2j-8f84-cc9q # loofah: Regular expression denial of service in Loofah's SVG local-reference check
+
+  # net-imap (through mail): fixed only in 0.5.15 and 0.6.4.1, which
+  # need Ruby 3.1 and 3.2. See #96.
+  - CVE-2026-47240 # net-imap: Net::IMAP: Command Injection via non-synchronizing literal in "raw" argument
+  - CVE-2026-47241 # net-imap: Net::IMAP: Denial of Service via incomplete raw argument validation
+  - CVE-2026-47242 # net-imap: Net::IMAP: Command Injection via ID command argument
+
+  # nokogiri: fixed only in 1.16 and later. 1.16 needs Ruby 3.0, 1.18
+  # needs 3.1 and 1.19 needs 3.2. See #96.
+  - CVE-2026-79770 # nokogiri: Nokogiri CSS selector tokenizer has regular expression backtracking
+  - CVE-2026-79771 # nokogiri: Nokogiri XSLT transform has a memory leak
+  - CVE-2026-79772 # nokogiri: Nokogiri does not check the return value from xmlC14NExecute
+  - GHSA-353f-x4gh-cqq8 # nokogiri: Nokogiri patches vendored libxml2 to resolve multiple CVEs
+  - GHSA-3w22-6jfg-527w # nokogiri: Use-After-Free in Nokogiri when replacing an attribute value
+  - GHSA-4p39-36wj-23h4 # nokogiri: Possible Mutation XSS when serializing `noscript` content in `Nokogiri::HTML5` documents
+  - GHSA-5prr-v3j2-97mh # nokogiri: Nokogiri: Possible Out-of-Bounds Read in `Nokogiri::XML::NodeSet#[]`
+  - GHSA-5v8h-3h3q-446p # nokogiri: Nokogiri: Possible Use-After-Free when `Nokogiri::XML::Document#encoding=` raises an exception
+  - GHSA-5w6v-399v-w3cc # nokogiri: Nokogiri updates packaged libxml2 to v2.13.8 to resolve CVE-2025-32414 and CVE-2025-32415
+  - GHSA-8678-w3jw-xfc2 # nokogiri: Nokogiri: XML::Schema on JRuby allows network requests when NONET is set, bypassing CVE-2020-26247
+  - GHSA-9cv2-cfxc-v4v2 # nokogiri: Nokogiri: Null Pointer Dereference calling methods on uninitialized wrapper classes
+  - GHSA-g9g8-vgvw-g3vf # nokogiri: Possible invalid memory read when calling `Nokogiri::XML::Node#initialize_copy_with_args` with incorrect argument type
+  - GHSA-mrxw-mxhj-p664 # nokogiri: Nokogiri updates packaged libxslt to v1.1.43 to resolve multiple CVEs
+  - GHSA-p67v-3w7g-wjg7 # nokogiri: Nokogiri: Possible Use-After-Free when directly using `NokogirI::XML::XPathContext` beyond document lifetime
+  - GHSA-phwj-rprq-35pp # nokogiri: Nokogiri: Possible Use-After-Free when setting an attribute value via `Nokogiri::XML::Attr#value=` or `#content=`
+  - GHSA-r95h-9x8f-r3f7 # nokogiri: Nokogiri updates packaged libxml2 to v2.12.7 to resolve CVE-2024-34459
+  - GHSA-v995-44v6-5fqm # nokogiri: Possible SSRF on JRuby when resolving external DTDs or entities with `NONET` set
+  - GHSA-vvfq-8hwr-qm4m # nokogiri: Nokogiri updates packaged libxml2 to 2.13.6 to resolve CVE-2025-24928 and CVE-2024-56171
+  - GHSA-wfpw-mmfh-qq69 # nokogiri: Nokogiri: Possible Use-After-Free in XInclude Processing
+  - GHSA-wjv4-x9w8-wm3h # nokogiri: Nokogiri: Possible Use-After-Free when setting `Document#root=` to an invalid node type
+
+  # rails-html-sanitizer: two are fixed only in 1.7.2, which needs
+  # Ruby 3.2. CVE-2026-73648 is fixed in 1.7.1, which runs on Ruby 2.7
+  # but needs loofah 2.25.2; see the loofah note above. See #96.
+  - CVE-2026-73648 # rails-html-sanitizer: Possible XSS vulnerability with certain configurations of rails-html-sanitizer
+  - GHSA-cpgf-5mjf-73p7 # rails-html-sanitizer: Possible regular expression denial of service with certain configurations of rails-html-sanitizer
+  - GHSA-h7wh-q2qr-458c # rails-html-sanitizer: Possible XSS via shared scrubber state in concurrent rails-html-sanitizer calls
+
+  # (b) Fixed by #78. Delete this group when #78 merges.
+
+  # Rails 6.1.7.4: #78 updates it to 6.1.7.10. See #78.
+  - CVE-2024-47889 # actionmailer: Possible ReDoS vulnerability in block_format in Action Mailer
+  - CVE-2024-28103 # actionpack: Missing security headers in Action Pack on non-HTML responses
+  - CVE-2024-41128 # actionpack: Possible ReDoS vulnerability in query parameter filtering in Action Dispatch
+  - CVE-2024-47887 # actionpack: Possible ReDoS vulnerability in HTTP Token authentication in Action Controller
+  - CVE-2024-47888 # actiontext: Possible ReDoS vulnerability in plain_text_for_blockquote_node in Action Text
+  - CVE-2024-26144 # activestorage: Possible Sensitive Session Information Leak in Active Storage
+  - CVE-2023-38037 # activesupport: Possible File Disclosure of Locally Encrypted Files
+
+  # addressable 2.8.4: #78 updates it to 2.10.0. See #78.
+  - CVE-2026-126350 # addressable: Regular Expression Denial of Service in Addressable templates with certain exploded expressions
+  - CVE-2026-126351 # addressable: Denial of service in Addressable URI path normalization
+  - CVE-2026-126352 # addressable: Regular Expression Denial of Service in Addressable templates with multiple variables
+  - CVE-2026-35611 # addressable: Addressable has a Regular Expression Denial of Service in Addressable templates
+  - GHSA-4w5q-wg7v-w6gp # addressable: Regular Expression Denial of Service in Addressable templates with several exploded variables
+  - GHSA-539f-xcgw-2gjg # addressable: Addressable display_uri can show misleading hosts containing bidi and invisible characters
+  - GHSA-8gmh-2hhj-2hv9 # addressable: Addressable URI normalization resolves some dotted path segments to the wrong path
+  - GHSA-9crm-g4mf-wc5j # addressable: Addressable display_uri can show misleading hosts with invalid Punycode A-labels
+
+  # bcrypt 3.1.19: #78 updates it to 3.1.22. See #78.
+  - CVE-2026-33306 # bcrypt: bcrypt-ruby has an Integer Overflow that Causes Zero Key-Strengthening Iterations at Cost=31 on JRuby
+
+  # carrierwave 3.0.0: #78 updates it to 3.1.4. See #78.
+  - CVE-2023-49090 # carrierwave: CarrierWave Content-Type allowlist bypass vulnerability, possibly leading to XSS
+  - CVE-2024-29034 # carrierwave: CarrierWave content-Type allowlist bypass vulnerability which possibly leads to XSS remained
+  - CVE-2026-44587 # carrierwave: CarrierWave has a denylisted_content_type bypass via Unescaped Regex Metacharacters
+
+  # concurrent-ruby 1.2.2: #78 updates it to 1.3.8. See #78.
+  - CVE-2026-54904 # concurrent-ruby: Concurrent Ruby - `AtomicReference#update` livelocks when the stored value is `Float::NAN`
+  - CVE-2026-54905 # concurrent-ruby: Concurrent Ruby - `ReentrantReadWriteLock` read-count overflow grants a write lock without exclusivity
+  - CVE-2026-54906 # concurrent-ruby: Concurrent Ruby - ReadWriteLock allows wrong-thread write release and stray read-release counter corruption
+
+  # crass 1.0.6: #78 updates it to 1.0.9. See #78.
+  - CVE-2026-116695 # crass: Incorrect tokenization of bad URLs enables CSS sanitizer bypass
+  - CVE-2026-61845 # crass: Large numeric exponents cause CPU and memory denial of service
+  - CVE-2026-61846 # crass: Deeply nested CSS blocks and functions can trigger a SystemStackError or excessive memory usage
+  - CVE-2026-61847 # crass: A large number of adjacent CSS comments can trigger a SystemStackError
+  - CVE-2026-61848 # crass: Non-ASCII characters cause superlinear CPU consumption
+
+  # dalli 2.7.11: #78 removes it. See #78.
+  - CVE-2022-4064 # dalli: Unsanitized input leading to code injection in Dalli
+  - GHSA-3553-vcg5-72jw # dalli: Unbounded decompression and reply sizes allow memory exhaustion
+  - GHSA-4qp6-2jcr-596v # dalli: Routing tokens can inject meta protocol flags, and failed requests can retry forever
+  - GHSA-5wpc-45jc-6ccc # dalli: Unbounded or stalled memcached replies can exhaust Dalli client resources
+  - GHSA-5xvx-r8rg-5qm2 # dalli: A quiet block, an interrupted get_multi, or a value containing CR/LF can return another key's value
+  - GHSA-p6pm-ch9v-44vx # dalli: Pipelined get_multi can return another key's value after an error reply
+  - GHSA-w39f-xq2m-4g8x # dalli: Forking can resend buffered memcached requests and desynchronize the parent's connection
+  - GHSA-wr87-m4jw-29x5 # dalli: Per-request raw and the JSON serializer don't prevent unsafe deserialization
+
+  # faraday 2.7.9: #78 moves it to the patched 1.10 line (1.10.6). See #78.
+  - CVE-2026-25765 # faraday: Faraday affected by SSRF via protocol-relative URL host override in build_exclusive_url
+  - CVE-2026-33637 # faraday: Faraday has a possible incomplete fix for GHSA-33mh-2634-fwr2 - protocol-relative URI objects still bypass host scoping
+  - CVE-2026-54297 # faraday: Faraday - Uncontrolled recursion in NestedParamsEncoder allows stack exhaustion DoS via deeply nested query parameters
+
+  # jquery-ui-rails 6.0.1: #78 updates it to 7.0.0. See #78.
+  - CVE-2021-41182 # jquery-ui-rails: XSS in the `altField` option of the Datepicker widget in jquery-ui
+  - CVE-2021-41183 # jquery-ui-rails: XSS in `*Text` options of the Datepicker widget in jquery-ui
+  - CVE-2021-41184 # jquery-ui-rails: XSS in the `of` option of the `.position()` util in jquery-ui
+
+  # json 1.8.6: #78 updates it to 2.21.2. See #78.
+  - CVE-2020-10663 # json: json Gem for Ruby Unsafe Object Creation Vulnerability (additional fix)
+
+  # kaminari 0.16.3: #78 updates it to 1.3.3. See #78.
+  - CVE-2020-11082 # kaminari: Cross-Site Scripting in Kaminari via `original_script_name` parameter
+
+  # kramdown 1.4.2: #78 updates it to 2.6.1. See #78.
+  - CVE-2020-14001 # kramdown: Unintended read access in kramdown gem
+
+  # mail 2.8.1: #78 updates it to 2.9.1. See #78.
+  - CVE-2026-63435 # mail: Email address spoofing via malformed RFC 2047 encoded-words in mail
+
+  # msgpack 1.7.1: #78 updates it to 1.8.7. See #78.
+  - CVE-2026-126366 # msgpack: msgpack-ruby JRuby decoder makes uncapped header-count allocations; a 5-byte message forces multi-GiB OOM
+  - CVE-2026-54522 # msgpack: DFVULN-839 - Use-After-Free in MessagePack::Buffer#clear Enables Cross-Buffer Disclosure
+
+  # net-imap 0.3.6: #78 updates it to 0.4.25. See #78.
+  - CVE-2025-25186 # net-imap: Possible DoS by memory exhaustion in net-imap
+  - CVE-2025-43857 # net-imap: net-imap rubygem vulnerable to possible DoS by memory exhaustion
+  - CVE-2026-42245 # net-imap: net-imap has quadratic complexity when reading response literals
+  - CVE-2026-42246 # net-imap: net-imap vulnerable to STARTTLS stripping via invalid response timing
+  - CVE-2026-42257 # net-imap: net-imap vulnerable to command Injection via "raw" arguments to multiple commands
+  - CVE-2026-42258 # net-imap: net-imap vulnerable to command Injection via unvalidated Symbol inputs
+
+  # nokogiri 1.13.10: #78 updates it to 1.15.7. See #78.
+  - GHSA-pxvg-2qj5-37jq # nokogiri: Update packaged libxml2 to v2.10.4 to resolve multiple CVEs
+  - GHSA-xc9x-jj77-9p9j # nokogiri: Use-after-free in libxml2 via Nokogiri::XML::Reader
+
+  # rack 2.2.7: #78 updates it to 2.2.26. See #78.
+  - CVE-2024-25126 # rack: Denial of Service Vulnerability in Rack Content-Type Parsing
+  - CVE-2024-26141 # rack: Possible DoS Vulnerability with Range Header in Rack
+  - CVE-2024-26146 # rack: Possible Denial of Service Vulnerability in Rack Header Parsing
+  - CVE-2025-25184 # rack: Possible Log Injection in Rack::CommonLogger
+  - CVE-2025-27111 # rack: Escape Sequence Injection vulnerability in Rack lead to Possible Log Injection
+  - CVE-2025-27610 # rack: Local File Inclusion in Rack::Static
+  - CVE-2025-32441 # rack: Rack session gets restored after deletion
+  - CVE-2025-46727 # rack: Rack has an Unbounded-Parameter DoS in Rack::QueryParser
+  - CVE-2025-59830 # rack: Rack has an unsafe default in Rack::QueryParser allows params_limit bypass via semicolon-separated parameters
+  - CVE-2025-61770 # rack: Rack's unbounded multipart preamble buffering enables DoS (memory exhaustion)
+  - CVE-2025-61771 # rack: Multipart parser buffers large non-file fields entirely in memory, enabling DoS (memory exhaustion)
+  - CVE-2025-61772 # rack: Rack's multipart parser buffers unbounded per-part headers, enabling DoS (memory exhaustion)
+  - CVE-2025-61780 # rack: Rack has a Possible Information Disclosure Vulnerability
+  - CVE-2025-61919 # rack: Rack is vulnerable to a memory-exhaustion DoS through unbounded URL-encoded body parsing
+  - CVE-2026-142590 # rack: Rack: `Rack::Multipart::Parser` preserves CRLF from multipart part headers in parsed parameter names (incomplete fix for CVE-2026-26962)
+  - CVE-2026-142594 # rack: Rack: `Rack::Multipart` extracts the boundary by substring match rather than parameter parsing, allowing parser differentials and WAF bypass
+  - CVE-2026-22860 # rack: Rack has a Directory Traversal via Rack:Directory
+  - CVE-2026-25500 # rack: Stored XSS in Rack::Directory via javascript: filenames rendered into anchor href
+  - CVE-2026-26961 # rack: Rack's greedy multipart boundary parsing can cause parser differentials and WAF bypass.
+  - CVE-2026-34230 # rack: Rack has quadratic complexity in Rack::Utils.select_best_encoding via wildcard Accept-Encoding header
+  - CVE-2026-34763 # rack: Rack has a root directory disclosure via unescaped regex interpolation in Rack::Directory
+  - CVE-2026-34785 # rack: Rack::Static prefix matching can expose unintended files under the static root
+  - CVE-2026-34786 # rack: Rack:: Static header_rules bypass via URL-encoded paths
+  - CVE-2026-34826 # rack: Rack's multipart byte range processing allows denial of service via excessive overlapping ranges
+  - CVE-2026-34829 # rack: Rack's multipart parsing without Content-Length header allows unbounded chunked file uploads
+  - CVE-2026-34830 # rack: Rack::Sendfile header-based X-Accel-Mapping regex injection enables unauthorized X-Accel-Redirect
+  - CVE-2026-34831 # rack: Rack has Content-Length mismatch in Rack::Files error responses
+  - GHSA-5v64-555j-wjxm # rack: Multipart parser retains parsed data in its scan buffer, allowing denial of service via memory exhaustion.
+  - GHSA-p8x9-v4hv-2w4g # rack: Multipart boundary guard skips a leading empty or quoted `boundary` parameter, allowing parser differentials and WAF bypass
+  - GHSA-wvg4-6p58-3gh3 # rack: Rack::Static `header_rules` bypass via unnormalized dot segments in the request path
+
+  # sinatra 3.0.6 and rack-protection 3.0.6, which only the web UI
+  # of Sidekiq 3 used: #78 removes them. See #78.
+  - GHSA-pf75-2v58-7mxg # rack-protection: rack-protection - one request makes CookieTossing reject, or drop the session of, every later request
+  - GHSA-vvhm-j6m8-64cw # rack-protection: rack-protection - a missing Referer is treated as same-origin, allowing a bypass of JsonCsrf, RemoteToken and RemoteReferrer
+  - CVE-2024-21510 # sinatra: Sinatra vulnerable to Reliance on Untrusted Inputs in a Security Decision
+  - CVE-2025-61921 # sinatra: Sinatra is vulnerable to ReDoS through ETag header value generation
+
+  # rmagick 2.16.0: #78 updates it to 5.5.0. See #78.
+  - CVE-2023-5349 # rmagick: memory leak flaw was found in ruby-magick
+
+  # sidekiq 3.4.0: #78 updates it to 7.3.10. See #78.
+  - CVE-2021-30151 # sidekiq: Cross-site Scripting in Sidekiq
+  - CVE-2022-23837 # sidekiq: Denial of service in sidekiq
+  - CVE-2023-26141 # sidekiq: sidekiq Denial of Service vulnerability
+  - OSVDB-125675 # sidekiq: Sidekiq Gem for Ruby Multiple Unspecified CSRF
+
+  # simple_form 4.1.0: #78 updates it to 5.3.1. See #78.
+  - CVE-2019-16676 # simple_form: simple_form Gem for Ruby Incorrect Access Control for forms based on user input
+
+  # websocket-driver 0.7.5: #78 updates it to 0.9.2. See #78.
+  - CVE-2026-140015 # websocket-driver: Memory exhaustion after WebSocket close
+  - CVE-2026-144293 # websocket-driver: Excessive memory use caused by draft-75/76 buffering
+  - CVE-2026-144294 # websocket-driver: Memory exhaustion when a client ignores the Close frame
+  - CVE-2026-54463 # websocket-driver: Memory exhaustion via abuse of protocol length headers
+  - CVE-2026-54464 # websocket-driver: Resource limit bypass via message compression
+  - CVE-2026-54465 # websocket-driver: Memory exhaustion in HTTP header parser
+  - CVE-2026-61666 # websocket-driver: Denial of service via malformed Host header
+  - GHSA-pf93-24xc-xgxc # websocket-driver: Message corruption and denial of service triggered by crafted client message

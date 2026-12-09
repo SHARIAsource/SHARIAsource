@@ -81,3 +81,10 @@ jobs:
         curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 2 'http://localhost:8983/solr/test/select?q=*:*'
     - name: Run rspec
       run: bundle exec rspec
+    # Fails on any advisory that .bundler-audit.yml does not list. --update
+    # fetches the newest advisories, so a new one fails the job until its
+    # gem is updated or it is listed there with its reason.
+    - name: Audit the gems
+      run: |
+        gem install bundler-audit -v 0.9.2
+        bundle-audit check --update
