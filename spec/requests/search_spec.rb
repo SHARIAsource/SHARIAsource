@@ -254,10 +254,15 @@ RSpec.describe 'Search', :solr, type: :request do
       end
 
       it 'lists the documents those writings reference' do
-        pending('fails on main, see #112')
         source = document('Court Register')
         document('Commentary on a Register', authors: [author], referenced_documents: [source])
         expect(titles("/contributors/#{contributor.id}")).to contain_exactly('Commentary on a Register', 'Court Register')
+      end
+
+      it 'lists the writings of the author record when its name is not the contributor name' do
+        document('Commentary on a Register', authors: [Author.create!(name: 'L. Hasan', user: contributor)])
+        document('Letter to the Qadi')
+        expect(titles("/contributors/#{contributor.id}")).to eq ['Commentary on a Register']
       end
     end
   end

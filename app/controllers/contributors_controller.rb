@@ -28,7 +28,8 @@ class ContributorsController < ApplicationController
                                        .merge(Author.where(name: @contributor.name))
                                        .map(&:id)
                                        .flatten
-    @filters.q += " " + @contributor.author.name if @contributor.author.present?
+    # Also the writings of the user's author record, which can have another name.
+    @documents_as_author_ids += @contributor.author.document_ids if @contributor.author.present?
     @search = Document.search do |query|
       query.fulltext @filters.q
       query.with(:published, true)
