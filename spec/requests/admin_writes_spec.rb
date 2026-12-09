@@ -365,6 +365,13 @@ RSpec.describe 'Admin writes', type: :request do
       expect(document.published_at).to be_within(1.minute).of(Time.current)
     end
 
+    it 'keeps a document behind its password when a list button unpublishes it' do
+      pending('update sets use_content_password from the content_password field, which the list buttons do not send')
+      document.update!(use_content_password: true, content_password: 'example1')
+      patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
+      expect(document.reload).to have_attributes(published: false, use_content_password: true)
+    end
+
     it 'records who marked a document reviewed' do
       pending('fails on main, see #98')
       # Only an Editor who is also an admin sees the box.
