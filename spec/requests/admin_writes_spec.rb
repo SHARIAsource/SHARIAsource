@@ -16,7 +16,9 @@ RSpec.describe 'Admin writes', type: :request do
   def expect_saved(record, fields)
     record.reload
     fields.each do |name, value|
-      expect(record.public_send(name)).to eq(record.class.type_for_attribute(name.to_s).cast(value)), name.to_s
+      saved = record.public_send(name)
+      sent = record.class.type_for_attribute(name.to_s).cast(value)
+      expect(saved).to eq(sent), "#{name} is #{saved.inspect}, not #{sent.inspect}"
     end
   end
 
