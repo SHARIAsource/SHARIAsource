@@ -76,6 +76,24 @@ RSpec.describe 'Public pages', type: :request do
         expect(response.body).not_to include('The protected text.')
       end
 
+      # See #135: a first page without an image made the page answer 500.
+      it 'renders a scan whose first page has no image' do
+        document.update!(document_style: 'scan')
+        document.pages.create!(number: 1)
+        get "/documents/#{document.id}"
+        expect_page 'Example Historical Primary Sources | SHARIAsource', 'An invented document for testing.'
+        expect(Nokogiri::HTML(response.body).at_css('meta[property="og:image"]')).to be_nil
+
+        # The preview uses the first image there is. Stored without a file,
+        # which is enough to build the image's URL.
+        second = document.pages.create!(number: 2)
+        second.update_column(:image, 'page.jpg')
+        get "/documents/#{document.id}"
+        expect_page 'Example Historical Primary Sources | SHARIAsource', 'An invented document for testing.'
+        og_image = Nokogiri::HTML(response.body).at_css('meta[property="og:image"]')['content']
+        expect(og_image).to eq "http://www.example.com#{second.reload.image.url}"
+      end
+
       it 'renders a contributor page' do
         get "/contributors/#{editor.id}"
         expect_page 'Example Editor | SHARIAsource', 'Example Editor, Editor, Example Library 1'
