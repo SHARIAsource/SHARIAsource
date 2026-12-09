@@ -144,6 +144,24 @@ describe Document do
     end
   end
 
+  describe '#authenticate_content_password' do
+    it 'accepts the password' do
+      expect(Document.new(content_password: 'invented').authenticate_content_password('invented')).to be true
+    end
+
+    it 'refuses another password' do
+      expect(Document.new(content_password: 'invented').authenticate_content_password('wrong')).to be false
+    end
+
+    # A document with no password holds nil, or '' once the admin form has
+    # saved it.
+    [nil, ''].product([nil, '']).each do |stored, sent|
+      it "refuses #{sent.inspect} when the stored password is #{stored.inspect}" do
+        expect(Document.new(content_password: stored).authenticate_content_password(sent)).to be false
+      end
+    end
+  end
+
   describe '#txt_to_html' do
     it 'renders page text as HTML paragraphs' do
       expect(Document.new.txt_to_html('Some text')).to eq "<p>Some text</p>\n"

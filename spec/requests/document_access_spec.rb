@@ -122,5 +122,12 @@ RSpec.describe 'Document access', type: :request do
       expect(response).to have_http_status(:forbidden)
       expect(response.body).not_to include('The protected text.')
     end
+
+    # The admin form saves '' for a document with no password.
+    it 'is refused for a published document that has no password, when a blank password is sent' do
+      document.update!(use_content_password: false, content_password: '')
+      send_password password: { content_password: '' }
+      expect(response).to have_http_status(:forbidden)
+    end
   end
 end
