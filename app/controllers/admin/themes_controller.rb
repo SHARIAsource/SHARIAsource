@@ -44,7 +44,7 @@ class Admin::ThemesController < AdminController
   end
 
   def sort
-    type = Theme.find params[:tag_id]
+    type = Theme.find params[:theme_id]
     direction = params[:sort_order_position].to_sym
     type.update_attribute :sort_order_position, direction
     head :ok
