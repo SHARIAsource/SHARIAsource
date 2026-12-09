@@ -132,6 +132,28 @@ test('the collaborator forms start their editor and the attached-files box', asy
   await expectUploader(page);
 });
 
+// A page not saved yet claims its files when it is saved. Each run adds
+// a page of its own, which the public pages do not list.
+test('a file attached on the new misc page form stays with the saved page', async ({ page }) => {
+  const title = `Example Page With A File ${test.info().project.name} ${Date.now()}`;
+  await page.goto('/admin/miscs/new');
+  await expectUploader(page);
+  // The upload box starts on its own once a file is chosen in its hidden
+  // file input.
+  const uploaded = page.waitForResponse((response) => response.url().includes('/admin/attached_files'));
+  await page.locator('.attached-files-outer input[type=file]').setInputFiles('spec/fixtures/files/tiny.png');
+  expect((await uploaded).status()).toBe(200);
+  await expect(page.locator('.file-list img[alt="tiny.png"]')).toHaveCount(1);
+
+  await page.locator('#misc_title').fill(title);
+  await page.locator('#misc_slug').fill(title.toLowerCase().replace(/ /g, '-'));
+  await page.locator('input[type=submit]').click();
+  // Wait for the list to load: leaving it earlier cancels its scripts.
+  await page.waitForURL(/\/admin\/miscs$/);
+  await openEditForm(page, '/admin/miscs', title);
+  await expect(page.locator('.file-list img[alt="tiny.png"]')).toHaveCount(1);
+});
+
 // The document tables load their rows from the server, which sorts, pages
 // and searches them.
 const titles = (page: Page) => page.locator('#document-datatable tbody tr td:first-child');
