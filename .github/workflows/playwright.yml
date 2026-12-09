@@ -30,13 +30,16 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: 22
-    # bullseye packages moved off deb.debian.org to archive.debian.org
-    - name: Install Java for Solr
+    # bullseye packages moved off deb.debian.org to archive.debian.org.
+    # The admin tests need a scan with page images: ImageMagick needs
+    # Ghostscript and the PDF read right, as in the production Dockerfile.
+    - name: Install Java for Solr, and Ghostscript
       run: |
         sed -i 's|deb.debian.org/debian|archive.debian.org/debian|' /etc/apt/sources.list
         sed -i '/security/d;/bullseye-updates/d' /etc/apt/sources.list
         apt-get update
-        apt-get install -y --no-install-recommends default-jre-headless
+        apt-get install -y --no-install-recommends default-jre-headless ghostscript
+        sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/' /etc/ImageMagick-6/policy.xml
     - uses: actions/cache@v6
       with:
         path: /usr/local/bundle
@@ -60,7 +63,9 @@ jobs:
         bundle exec rake sunspot:solr:start
         curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 2 'http://localhost:8983/solr/development/select?q=*:*'
     - name: Load the fake dataset
-      run: bundle exec rake db:create db:schema:load db:migrate db:seed
+      run: |
+        bundle exec rake db:create db:schema:load db:migrate db:seed
+        bundle exec rails runner tests/e2e/setup.rb
     - name: Start the app
       run: |
         bundle exec rake assets:precompile
