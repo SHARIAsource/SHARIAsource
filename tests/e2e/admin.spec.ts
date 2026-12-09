@@ -1,0 +1,174 @@
+import { test as base, expect, type Page } from '@playwright/test';
+
+// The admin, signed in as the seeded Editor (db/seeds/development.rb).
+// tests/e2e/setup.rb must have run on the dataset first.
+
+// Messages and requests that fail for a reason with an open issue. Any
+// other script error or failed request fails the test.
+const known = [
+  // see #88: TinyMCE 6 has no paste plugin, but admin-inits.js asks for it.
+  /tinymce\/plugins\/paste\/plugin\.js|Failed to load plugin: paste/,
+];
+
+// Signs in through the login form, then records every script error and
+// failed request on every page the test opens, and checks them at the end.
+const test = base.extend({
+  page: async ({ page }, use) => {
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(`script error on ${page.url()}: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console error on ${page.url()}: ${message.text()} ${message.location().url}`);
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+    });
+    page.on('requestfailed', (request) => {
+      // Leaving a page cancels its pending requests; that is no fault.
+      if (!/ABORTED/.test(request.failure()?.errorText ?? '')) {
+        problems.push(`request failed: ${request.url()} ${request.failure()?.errorText}`);
+      }
+    });
+
+    // The admin sends a Reader to the login form, and back after sign-in.
+    await page.goto('/admin/documents/published');
+    await expect(page).toHaveURL(/\/users\/login$/);
+    await page.getByLabel('Email').fill('editor@example.org');
+    await page.getByLabel('Password').fill('testpassword');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    // Wait for the page to load: leaving it earlier cancels its scripts.
+    await page.waitForURL(/\/admin\/documents\/published$/);
+
+    await use(page);
+
+    expect(problems.filter((problem) => !known.some((pattern) => pattern.test(problem)))).toEqual([]);
+  },
+});
+
+// A TinyMCE editor started on the textarea with this id, and shows.
+async function expectEditor(page: Page, id: string) {
+  await expect.poll(() => page.evaluate((id) => !!(window as any).tinymce?.get(id)?.initialized, id)).toBe(true);
+  await expect(page.locator(`#${id} + .tox-tinymce iframe`)).toBeVisible();
+}
+
+// Every multi-select on the page became a select2 field, and shows.
+async function expectMultiSelects(page: Page) {
+  const count = await page.locator('select[multiple]').count();
+  expect(count).toBeGreaterThan(0);
+  const fields = page.locator('select[multiple].select2-hidden-accessible + .select2-container');
+  await expect(fields).toHaveCount(count);
+  for (const field of await fields.all()) await expect(field).toBeVisible();
+}
+
+// The attached-files box (plupload's jQuery UI widget) and its buttons.
+async function expectUploader(page: Page) {
+  const box = page.locator('.attached-files-outer .plupload_container');
+  await expect(box.locator('.plupload_droptext')).toHaveText(/^Upload images here/);
+  const add = box.locator('.plupload_add');
+  await expect(add).toHaveText('Add Files');
+  await expect(add).toHaveClass(/ui-button/);
+  await expect(add).not.toHaveClass(/ui-state-disabled/);
+  await expect(box.locator('.plupload_start')).toHaveText('Start Upload');
+}
+
+// Opens the edit form of the record in this row of an admin table.
+// Turbolinks changes the address first, then reloads the page, because the
+// admin layout sets turbolinks-visit-control to reload.
+async function openEditForm(page: Page, path: string, row: string) {
+  await page.goto(path);
+  const loaded = page.waitForEvent('load');
+  await page.getByRole('row', { name: row }).getByRole('link', { name: 'Edit', exact: true }).click();
+  await loaded;
+  await expect(page).toHaveURL(/\/edit$/);
+}
+
+test('the new document form starts its editors and multi-selects', async ({ page }) => {
+  await page.goto('/admin/documents/new');
+  await expectEditor(page, 'document_summary');
+  // A new document is a scan until the Editor picks another style.
+  await page.locator('#document_document_style').selectOption('noscan');
+  await expectEditor(page, 'document_body_attributes_text');
+  await expectMultiSelects(page);
+});
+
+test('the document edit form starts its editors and multi-selects', async ({ page }) => {
+  await openEditForm(page, '/admin/documents/unpublished', 'Example Unpublished 01');
+  await expect(page.locator('#document_title')).toHaveValue('Example Unpublished 01');
+  await expectEditor(page, 'document_summary');
+  await expectEditor(page, 'document_body_attributes_text');
+  await expectMultiSelects(page);
+});
+
+test('the page tabs of a scan switch, and each page starts its editor', async ({ page }) => {
+  // see #87: Foundation's tabs throw a selector error in
+  // $(document).foundation(), so nothing after it on the form starts.
+  test.fail();
+  await openEditForm(page, '/admin/documents/unpublished', 'Example Scan With Pages');
+  await expectEditor(page, 'document_summary');
+  await expectMultiSelects(page);
+  const tabs = page.locator('ul.tabs a[href^="#page"]');
+  await expect(tabs).toHaveCount(3);
+  for (const n of [2, 3, 1]) {
+    await tabs.nth(n - 1).click();
+    for (const other of [1, 2, 3]) {
+      await expect(page.locator(`#page${other}`)).toBeVisible({ visible: other === n });
+    }
+    await expectEditor(page, `document_pages_attributes_${n - 1}_body_attributes_hybrid_text`);
+  }
+});
+
+test('the misc page forms start their editor and the attached-files box', async ({ page }) => {
+  await page.goto('/admin/miscs/new');
+  await expectEditor(page, 'misc_body');
+  await openEditForm(page, '/admin/miscs', 'About SHARIAsource');
+  await expectEditor(page, 'misc_body');
+  await expectUploader(page);
+});
+
+test('the collaborator forms start their editor and the attached-files box', async ({ page }) => {
+  await page.goto('/admin/collaborators/new');
+  await expectEditor(page, 'collaborator_description');
+  await openEditForm(page, '/admin/collaborators', 'Example Library 1');
+  await expectEditor(page, 'collaborator_description');
+  await expectUploader(page);
+});
+
+// The document tables load their rows from the server, which sorts, pages
+// and searches them.
+const titles = (page: Page) => page.locator('#document-datatable tbody tr td:first-child');
+const search = async (page: Page, text: string) => {
+  await page.locator('#document-datatable_filter input').fill(text);
+  await page.locator('#document-datatable_filter input').press('Enter');
+};
+
+test('the published documents table sorts and searches', async ({ page }) => {
+  const published = [
+    'Example Contemporary Primary Sources',
+    'Example Expert Analysis',
+    'Example Historical Primary Sources',
+    'Example Other Legal Documents',
+    'Example Sources By School',
+    'Example Special Collections',
+  ];
+  await page.goto('/admin/documents/published');
+  await expect(titles(page)).toHaveText(published);
+  await page.getByRole('columnheader', { name: /^Title/ }).click();
+  await expect(titles(page)).toHaveText([...published].reverse());
+  await search(page, 'Expert');
+  await expect(titles(page)).toHaveText(['Example Expert Analysis']);
+});
+
+test('the unpublished documents table pages, sorts and searches', async ({ page }) => {
+  const unpublished = ['Example Scan With Pages'].concat(
+    Array.from({ length: 11 }, (_, i) => `Example Unpublished ${String(i + 1).padStart(2, '0')}`));
+  const info = page.locator('#document-datatable_info');
+  await page.goto('/admin/documents/unpublished');
+  await expect(titles(page)).toHaveText(unpublished.slice(0, 10));
+  await expect(info).toHaveText('Showing 1 to 10 of 12 entries');
+  await page.locator('#document-datatable_next').click();
+  await expect(titles(page)).toHaveText(unpublished.slice(10));
+  await expect(info).toHaveText('Showing 11 to 12 of 12 entries');
+  await page.getByRole('columnheader', { name: /^Title/ }).click();
+  await expect(titles(page)).toHaveText([...unpublished].reverse().slice(0, 10));
+  await search(page, 'Scan');
+  await expect(titles(page)).toHaveText(['Example Scan With Pages']);
+});
