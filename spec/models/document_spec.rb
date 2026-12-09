@@ -73,7 +73,7 @@ describe Document do
       it 'creates a DocumentReview object' do
         # log_review reads `changes` in after_save, which Rails 5.1 and
         # later have already cleared by then. No issue filed yet.
-        pending('fails on main: marking a document reviewed records no DocumentReview')
+        pending('fails on main, see #98')
         user = create(:user)
         document = create(:document)
 
