@@ -146,6 +146,29 @@ jobs:
           -e DATABASE_URL=postgres://postgres:postgres@db/shariasource_test \
           -e REDIS_URL=redis://localhost:6379/1 \
           portal-build sh -c 'bundle install && bundle exec rake db:create db:migrate && bundle exec rspec spec/requests/search_spec.rb'
+    # The PDF spec calls the worker's perform directly. Here a scan saved
+    # with a PDF queues the job through Redis, as an upload in the admin
+    # does, and the worker container must run it: the pages appear and
+    # processing_pdf clears. It adds an unpublished document, so it runs
+    # after the Playwright tests.
+    - name: Turn a PDF's pages into images through the worker
+      run: |
+        docker compose exec -T web bundle exec rails runner - <<'RUBY'
+          scan = Document.find_by!(title: 'Example Scan With Pages')
+          document = Document.create!(
+            title: 'Example Scan For The Worker', document_style: 'scan',
+            document_type: scan.document_type, language: scan.language,
+            reference_type: scan.reference_type, user: scan.user,
+            contributors: scan.contributors,
+            pdf: File.open('spec/fixtures/files/three-pages.pdf')
+          )
+          deadline = Time.now + 120
+          sleep 2 while document.reload.processing_pdf && Time.now < deadline
+          pages = document.pages.count
+          if document.processing_pdf || pages != 3
+            abort "After up to 120 seconds the document has #{pages} pages and processing_pdf is #{document.processing_pdf}"
+          end
+        RUBY
     - name: Show the logs of the stack
       if: failure()
       run: docker compose logs
