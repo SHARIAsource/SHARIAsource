@@ -12,7 +12,7 @@
 - If you aren't seeing any search results, you probably need to reindex: `docker compose exec rails bash` and then `bundle exec rake sunspot:reindex`. This usually takes 15-20 minutes.
 
 ### Caching (Redis)
-- Runs as the `redis` service in `docker-compose.yml` (Redis 7). It shares the `rails` container's network, so the app reaches it on `localhost:6379`. Sidekiq 7 needs Redis 6.2 or later.
+- Runs as the `redis` service in `docker-compose.yml` (Redis 7). The app reaches it through `REDIS_URL`. Sidekiq 7 needs Redis 6.2 or later.
 
 ### Updating gems
 - Change Ruby and gem versions in `Gemfile`
