@@ -68,8 +68,9 @@ RSpec.describe 'Public pages', type: :request do
         expect_page 'Example Editor | SHARIAsource', 'Example Editor, Editor, Example Library 1'
       end
 
-      it 'renders a collaborator page' do
+      it 'renders a collaborator page when the collaborator has no image' do
         library = Collaborator.find_by!(name: 'Example Library 1')
+        expect(library.image).to be_blank
         get "/collaborators/#{library.id}"
         expect_page 'Example Library 1 | SHARIAsource', '<h3>Contributors</h3>'
       end
