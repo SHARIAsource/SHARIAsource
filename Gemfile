@@ -38,7 +38,6 @@ gem 'rmagick', '~> 2.16.0'
 gem 'sass-rails'
 gem 'sidekiq', '~> 7.3'
 gem 'simple_form', '~> 4'
-gem 'sinatra', require: nil
 gem 'slim-rails'
 gem 'sprig', '~> 0.1.6'
 gem 'sunspot_rails', '~> 2.2'
