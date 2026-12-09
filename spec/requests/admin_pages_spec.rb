@@ -84,11 +84,7 @@ RSpec.describe 'Admin pages', type: :request do
       expect(response).to redirect_to('/users/login')
     end
 
-    # Sidekiq 3.4's dashboard calls Redis#pipelined in a style the redis 5
-    # gem on main no longer supports, so it answers 500. PR #78 moves to
-    # Sidekiq 7, where this must pass.
     it 'shows the dashboard to an Editor' do
-      pending('fails on main under Sidekiq 3; PR #78 fixes it') if Sidekiq::VERSION.to_i < 4
       sign_in editor
       get '/sidekiq'
       expect(response).to have_http_status(:ok)
