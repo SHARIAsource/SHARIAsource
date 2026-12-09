@@ -21,6 +21,13 @@ services:
     platform: linux/amd64
     command: bundle exec sidekiq
     env_file: .env.production
+    environment:
+      SIDEKIQ_HEARTBEAT_FILE: /tmp/sidekiq-heartbeat
+    # The check the ECS task runs on the worker.
+    healthcheck:
+      test: test -n "$$(find /tmp/sidekiq-heartbeat -mmin -2)"
+      interval: 30s
+      start_period: 60s
     network_mode: "service:web"
     volumes:
       - ./public/uploads:/app/public/uploads

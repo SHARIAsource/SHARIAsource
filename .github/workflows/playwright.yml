@@ -81,3 +81,77 @@ jobs:
         name: playwright-report
         path: playwright-report/
         retention-days: 30
+
+  # The same tests against the image that deploys: precompiled assets,
+  # unicorn and the production config, with the Solr image from docker/solr.
+  # docker-compose.prod.yml runs the stack.
+  production-image:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.prod.yml
+    steps:
+    - uses: actions/checkout@v7
+    # The example env file holds only dummy values. The app runs as a user
+    # that does not own the checkout, so it cannot write to the uploads
+    # directory unless that is opened to it.
+    - name: Configure the stack
+      run: |
+        cp .env.production.example .env.production
+        mkdir -p public/uploads
+        chmod a+w public/uploads
+    - name: Build the images
+      run: |
+        docker compose build
+        docker build --target build -t portal-build .
+    # --wait returns once the worker's heartbeat check passes.
+    - name: Start the stack
+      run: |
+        docker compose up --wait --wait-timeout 300
+        curl -fsS -o /dev/null --retry 60 --retry-all-errors --retry-delay 2 http://localhost:8080/healthz
+        curl -fsS -o /dev/null --retry 60 --retry-all-errors --retry-delay 2 'http://localhost:8983/solr/default/select?q=*:*'
+    # In production db:seed loads only the lists, so load the fake dataset
+    # file itself. tests/ and spec/ are left out of the image: copy in what
+    # setup.rb reads.
+    - name: Load the fake dataset
+      run: |
+        docker compose exec -T web bundle exec rake db:migrate
+        docker compose exec -T web bundle exec rails runner db/seeds/development.rb
+        docker compose cp tests web:/app/tests
+        docker compose cp spec web:/app/spec
+        docker compose exec -T web bundle exec rails runner tests/e2e/setup.rb
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+    - name: Install JavaScript dependencies
+      run: npm ci
+    - name: Install Playwright Browsers
+      run: npx playwright install --with-deps chromium firefox
+    - name: Run Playwright tests
+      run: npx playwright test
+      env:
+        BASE_URL: http://localhost:8080
+    # The specs need the test gems, which the production image leaves out,
+    # so they run in its build stage, where an empty BUNDLE_WITHOUT adds
+    # them. Like the worker they join web's network. They empty the index,
+    # so they get a Solr core of their own, and they queue jobs in another
+    # Redis database, so the worker leaves them alone.
+    - name: Run the search specs against the Solr image
+      run: |
+        docker compose exec -T solr solr create_core -c test -d /opt/solr/server/solr/configsets/sunspot
+        cp config/database.example.yml config/database.yml
+        cp config/secrets.example.yml config/secrets.yml
+        docker run --rm --network "container:$(docker compose ps -q web)" -v "$PWD:/app" \
+          -e CI -e RAILS_ENV=test -e BUNDLE_WITHOUT= \
+          -e DATABASE_URL=postgres://postgres:postgres@db/shariasource_test \
+          -e REDIS_URL=redis://localhost:6379/1 \
+          portal-build sh -c 'bundle install && bundle exec rake db:create db:migrate && bundle exec rspec spec/requests/search_spec.rb'
+    - name: Show the logs of the stack
+      if: failure()
+      run: docker compose logs
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: playwright-report-production
+        path: playwright-report/
+        retention-days: 30
