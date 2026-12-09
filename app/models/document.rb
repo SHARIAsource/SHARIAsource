@@ -380,16 +380,16 @@ class Document < ActiveRecord::Base
         img_path = BASE_PAGE_DIRECTORY + "/#{id}/pdf-#{id}-#{global_page_number}.jpg"
         images << img_path
 
-        image.alpha = Magick::DeactivateAlphaChannel if image.alpha?
+        image.alpha(Magick::DeactivateAlphaChannel) if image.alpha?
         image.to_blob
-        image.write(img_path) do
-          self.format = 'JPG'
-          self.antialias = true
-          self.colorspace = Magick::RGBColorspace
-          self.interlace = Magick::NoInterlace
-          self.size = 1024
-          self.quality = 85
-          self.density = 300
+        image.write(img_path) do |info|
+          info.format = 'JPG'
+          info.antialias = true
+          info.colorspace = Magick::RGBColorspace
+          info.interlace = Magick::NoInterlace
+          info.size = 1024
+          info.quality = 85
+          info.density = 300
         end
         image = nil
       end
@@ -411,12 +411,12 @@ class Document < ActiveRecord::Base
     convert_string = "#{pdf.current_path}[#{start_index}-#{end_index}]"
 
     # needs Ghostwriter or something like that installed
-    Magick::Image.read(convert_string) do
-      self.format = 'PDF'
-      self.quality = 100  # has no significant effect on memory usage
+    Magick::Image.read(convert_string) do |info|
+      info.format = 'PDF'
+      info.quality = 100  # has no significant effect on memory usage
       # NOTE: Using '300' here makes it use 300x more memory than the default (72)
       #   which we handle by explicitly calling Ruby garbage collection in extract_pages()
-      self.density = 300
+      info.density = 300
     end
   end
 

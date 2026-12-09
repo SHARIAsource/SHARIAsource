@@ -36,7 +36,7 @@ class CollaboratorImageUploader < CarrierWave::Uploader::Base
         0, 388,
         0, 12
       ).fill('white').draw(mask)
-      source.composite!(mask, 0, 0, Magick::CopyOpacityCompositeOp)
+      source.composite!(mask, 0, 0, Magick::CopyAlphaCompositeOp)
       source = yield(source) if block_given?
       source
     end

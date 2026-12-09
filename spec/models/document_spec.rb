@@ -133,4 +133,32 @@ describe Document do
     end
   end
 
+  describe 'PDF page images' do
+    let(:document) { Document.new(id: 999_999) }
+
+    after { FileUtils.rm_rf(File.join(Document::BASE_PAGE_DIRECTORY, '999999')) }
+
+    it 'reads a range of PDF pages at 300 dpi' do
+      allow(document).to receive_message_chain(:pdf, :current_path).and_return('/tmp/scan.pdf')
+      info = Magick::Image::Info.new
+      expect(Magick::Image).to receive(:read).with('/tmp/scan.pdf[0-4]') { |*, &block| block.call(info) }
+
+      document.extract_page_range(start_index: 0, end_index: 4)
+
+      expect([info.format, info.density]).to eq %w[PDF 300]
+    end
+
+    it 'writes each page as a JPEG without an alpha channel' do
+      page = Magick::Image.new(20, 20)
+      page.format = 'PNG'
+      page.alpha(Magick::ActivateAlphaChannel)
+      allow(document).to receive(:extract_page_range).and_return([page])
+
+      path = document.extract_pdf_images_to_disk(page_count: 1).first
+      written = Magick::Image.read(path).first
+
+      expect([written.format, written.alpha?]).to eq ['JPEG', false]
+    end
+  end
+
 end

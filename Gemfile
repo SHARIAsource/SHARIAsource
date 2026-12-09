@@ -33,7 +33,7 @@ gem 'rails', '~> 6.1'
 # ActiveSupport 6.1 passes quirks_mode to JSON.generate, which json 3 rejects.
 gem 'json', '~> 2.21'
 gem 'ranked-model'
-gem 'rmagick', '~> 2.16.0'
+gem 'rmagick', '~> 5.5'
 # gem 'sassc-rails'
 gem 'sass-rails'
 gem 'sidekiq', '~> 7.3'
