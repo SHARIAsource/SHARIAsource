@@ -104,9 +104,7 @@ RSpec.describe 'Admin writes', type: :request do
   end
 
   describe '/admin/named_filters' do
-    # Saved without validation, as a top-level filter cannot be saved
-    # otherwise (see #99).
-    let!(:parent) { NamedFilter.new(name: 'Example Parent Filter', q: 'Example').tap { |f| f.save!(validate: false) } }
+    let!(:parent) { NamedFilter.create!(name: 'Example Parent Filter', q: 'Example') }
     let(:document) { Document.find_by!(title: 'Example Historical Primary Sources') }
     let(:fields) do
       {
@@ -142,7 +140,6 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'creates a top-level filter' do
-      pending('fails on main, see #99')
       post '/admin/named_filters', params: { named_filter: fields.merge(parent_id: '') }
       expect(response).to redirect_to('/admin/named_filters')
       expect(NamedFilter.find_by!(name: 'Example Filter').parent).to be_nil

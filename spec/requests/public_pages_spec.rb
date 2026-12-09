@@ -98,9 +98,7 @@ RSpec.describe 'Public pages', type: :request do
       it 'renders a project page filtered by a named filter' do
         project = Project.find_by!(name: 'Example Project 1')
         project.update!(description: '<p>An invented project.</p>')
-        # Saved without validation: see spec/models/named_filter_spec.rb.
-        filter = NamedFilter.new(name: 'Example Filter', q: 'Example', project: project)
-        filter.save!(validate: false)
+        filter = NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project)
         # The project page's filter boxes send the ids as a list.
         get "/projects/#{project.slug}", params: { named_filter_id: [filter.id] }
         expect_page 'Example Project 1 | SHARIAsource', 'Example Filter'
