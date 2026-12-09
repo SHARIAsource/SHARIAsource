@@ -45,6 +45,18 @@ describe User do
       expect(supervisor.can_edit?(document)).to be true
     end
 
+    # With three contributors, a check that read only one of them would
+    # refuse at least two, whichever one it read.
+    it 'lets each contributor of a document with several edit it, and a supervisor of any of them' do
+      boss = create(:user)
+      contributors = [create(:user), create(:user, parent: boss), create(:user)]
+      shared = create(:document, contributors: contributors)
+      contributors.each do |user|
+        expect(user.can_edit?(shared)).to be(true), "contributor #{contributors.index(user) + 1} cannot edit"
+      end
+      expect(boss.can_edit?(shared)).to be true
+    end
+
     it 'keeps a user under a contributor from editing it' do
       expect(create(:user, parent: contributor).can_edit?(document)).to be false
     end

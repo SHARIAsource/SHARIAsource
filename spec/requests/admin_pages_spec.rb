@@ -95,6 +95,16 @@ RSpec.describe 'Admin pages', type: :request do
       expect(Nokogiri::HTML(response.body).title).to eq 'Edit Document | SHARIAsource Admin'
     end
 
+    it 'opens the edit page of a document they contributed second' do
+      shared = Document.find_by!(title: 'Example Contemporary Primary Sources')
+      # Users sort by last name, so this contributor comes first.
+      shared.update!(contributors: [create(:user, last_name: 'Abbas'), contributor])
+      expect(shared.reload.contributor_ids).to eq [User.find_by!(last_name: 'Abbas').id, contributor.id]
+      get "/admin/documents/#{shared.id}/edit"
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).title).to eq 'Edit Document | SHARIAsource Admin'
+    end
+
     it 'refuses to edit a document they did not contribute' do
       # The Editor contributed it, and the Editor is above them, not under.
       other = Document.find_by!(title: 'Example Historical Primary Sources')
