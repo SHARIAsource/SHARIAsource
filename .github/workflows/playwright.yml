@@ -23,6 +23,7 @@ jobs:
     env:
       BUNDLE_WITHOUT: test
       DATABASE_URL: postgres://postgres:postgres@postgres/shariasource
+      SOLR_HOST: solr
       LANG: C.UTF-8
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
     steps:
@@ -33,12 +34,12 @@ jobs:
     # bullseye packages moved off deb.debian.org to archive.debian.org.
     # The admin tests need a scan with page images: ImageMagick needs
     # Ghostscript and the PDF read right, as in the production Dockerfile.
-    - name: Install Java for Solr, and Ghostscript
+    - name: Install Ghostscript
       run: |
         sed -i 's|deb.debian.org/debian|archive.debian.org/debian|' /etc/apt/sources.list
         sed -i '/security/d;/bullseye-updates/d' /etc/apt/sources.list
         apt-get update
-        apt-get install -y --no-install-recommends default-jre-headless ghostscript
+        apt-get install -y --no-install-recommends ghostscript
         sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/' /etc/ImageMagick-6/policy.xml
     - uses: actions/cache@v6
       with:
@@ -56,12 +57,15 @@ jobs:
       run: |
         cp config/database.example.yml config/database.yml
         cp config/secrets.example.yml config/secrets.yml
-    # sunspot_solr's installer fails unless solr/ already exists
+    # Solr from the image in docker/solr, built and started as in rspec.yml;
+    # see the note there. The app runs in development, so Solr starts with
+    # that core.
     - name: Start Solr
       run: |
-        mkdir -p solr/pids/development
-        bundle exec rake sunspot:solr:start
-        curl -fsS -o /dev/null --retry 30 --retry-connrefused --retry-delay 2 'http://localhost:8983/solr/development/select?q=*:*'
+        curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-29.10.2.tgz | tar -xz -C /usr/local/bin --strip-components=1 docker/docker
+        docker build -t portal-solr docker/solr
+        docker run -d --name solr --network "${{ job.container.network }}" portal-solr solr-precreate development /opt/solr/server/solr/configsets/sunspot
+        curl -fsS -o /dev/null --retry 60 --retry-all-errors --retry-delay 2 'http://solr:8983/solr/development/select?q=*:*'
     - name: Load the fake dataset
       run: |
         bundle exec rake db:create db:schema:load db:migrate db:seed
@@ -81,6 +85,14 @@ jobs:
         name: playwright-report
         path: playwright-report/
         retention-days: 30
+    - name: Show the log of Solr
+      if: failure()
+      run: docker logs solr
+    # The runner removes the containers it started, not this one, and it
+    # cannot remove the job's network while Solr is on it.
+    - name: Stop Solr
+      if: always()
+      run: docker rm -f solr
 
   # The same tests against the image that deploys: precompiled assets,
   # unicorn and the production config, with the Solr image from docker/solr.
