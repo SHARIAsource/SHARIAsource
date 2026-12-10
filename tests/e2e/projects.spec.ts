@@ -15,3 +15,60 @@ test('Unselect all reloads the project with no filter selected', async ({ page }
   await expect(filter).not.toBeChecked();
   await expect(page.locator('.search-results .result').first()).toBeVisible();
 });
+
+// see #151: the page bound its handlers twice, so each click sent its
+// request twice, and a checked filter asked for the same page again for
+// the sidebar.
+test('each collection control sends one request', async ({ page }) => {
+  await page.goto('/projects/example-project-3');
+  const projectId = await page.locator('#project_id').inputValue();
+  const isProject = (url: string) => new URL(url).pathname === `/projects/${projectId}`;
+  const sent: string[] = [];
+  page.on('request', (request) => { if (isProject(request.url())) sent.push(request.url()); });
+
+  const controls: [string, () => Promise<void>][] = [
+    ['the filter', () => page.getByLabel('Example Filter').check()],
+    ['All', () => page.locator('#all_named_search').check()],
+    ['Unselect all', () => page.getByText('Unselect all', { exact: true }).click()],
+  ];
+  for (const [name, click] of controls) {
+    sent.length = 0;
+    const answered = page.waitForResponse((response) => isProject(response.url()));
+    await click();
+    await answered;
+    // The page changes its address once the answer is in.
+    await expect(page).toHaveURL(name === 'Unselect all' ? new RegExp(`/projects/${projectId}$`) : /named_filter_id/);
+    expect(sent, name).toHaveLength(1);
+  }
+});
+
+test('Unselect All in a sidebar filter block clears only that block', async ({ page }) => {
+  await page.goto('/projects/example-project-3');
+  const filter = page.getByLabel('Example Filter');
+  await filter.check();
+  await expect(page).toHaveURL(/named_filter_id/);
+  // Load that address, so the sidebar is the one the server sends.
+  await page.goto(page.url());
+  await expect(filter).toBeChecked();
+  const address = page.url();
+
+  // A click on a block's title opens the block and closes it again, so
+  // the clicks go to its hidden controls as events.
+  const languages = page.locator('.search-sidebar .filter-language .filter-block');
+  // The sidebar sends its form when a box changes.
+  const searchResponse = () => page.waitForResponse((response) => new URL(response.url()).pathname === '/search');
+  let searched = searchResponse();
+  await languages.locator('li input[type=checkbox]').first().dispatchEvent('click');
+  await searched;
+  await expect(languages.locator('li input:checked')).toHaveCount(1);
+
+  const sent: string[] = [];
+  page.on('request', (request) => sent.push(new URL(request.url()).pathname));
+  searched = searchResponse();
+  await languages.getByText('Unselect All', { exact: true }).dispatchEvent('click');
+  await searched;
+  await expect(languages.locator('li input:checked')).toHaveCount(0);
+  await expect(filter).toBeChecked();
+  await expect(page).toHaveURL(address);
+  expect(sent.filter((path) => path.startsWith('/projects/'))).toEqual([]);
+});

@@ -1,7 +1,9 @@
 # Place all the behaviors and hooks related to the matching controller here.
 # All this logic will automatically be available in application.js.
 # You can use CoffeeScript in this file: http://coffeescript.org/
-$(document).on 'ready turbolinks:load', ->
+# Turbolinks fires turbolinks:load on the first page load as well as on each
+# visit. Binding on ready too bound every handler twice (see #151).
+$(document).on 'turbolinks:load', ->
   $('.pagination').hide()
 
   # only show part of project description text
@@ -34,7 +36,9 @@ $(document).on 'ready turbolinks:load', ->
     if para_count <= 1
     	$(".row.truncaters").hide()
 
-  $('.unselect-all').on 'click', (event) ->
+  # Only the collections' Unselect All. Each filter block in the sidebar has
+  # one of its own, which clears that block.
+  $('.collection-filters-checkboxes .unselect-all').on 'click', (event) ->
     $('#all_named_search')[0].checked = false
     check_boxes = $('.additional_search')
     if check_boxes.length > 0
@@ -148,13 +152,11 @@ $(document).on 'ready turbolinks:load', ->
           window.history.pushState('','', this.url)
           $(".search-results").replaceWith(res.substring(search_results, footer_div))
           $('.pagination').hide()
-          $.ajax
-            url: this.url
-            success: (res) ->
-              search_sidebar = res.indexOf('<div class="search-sidebar">')
-              search_results = res.indexOf('class="search-results">')
-              $(".search-sidebar").replaceWith(res.substring(search_sidebar, search_results))
-              return
+          # The same page holds the sidebar for these filters.
+          search_sidebar = res.indexOf('<div class="search-sidebar">')
+          sidebar_end = res.indexOf('class="search-results">')
+          $(".search-sidebar").replaceWith(res.substring(search_sidebar, sidebar_end))
+          return
 
   $('.ss-cb-toggler').on 'click', (event) ->
     event.preventDefault()
