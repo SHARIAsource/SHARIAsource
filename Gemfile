@@ -23,9 +23,10 @@ gem 'loofah', '~>2.19.1'
 gem 'pdf-reader', '~> 1.4.0'
 gem 'hijri_gem', '~> 0.4.2'
 gem 'jquery-rails'
-# 8.x ships jQuery UI 1.14, which drops buttonset(). The vendored plupload
-# widget in the admin calls it.
-gem 'jquery-ui-rails', '~> 7.0'
+# 8.x ships jQuery UI 1.14, which defines buttonset() and the rest of the
+# 1.11 button API only on request. The vendored plupload widget in the
+# admin needs that API: see app/assets/javascripts/jquery-ui-back-compat.js.
+gem 'jquery-ui-rails', '~> 8.0'
 gem 'kramdown', '~> 2.3'
 gem 'pg'
 gem 'rack-timeout', '~> 0.0.4'
