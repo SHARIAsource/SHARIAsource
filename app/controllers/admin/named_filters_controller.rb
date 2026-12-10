@@ -58,10 +58,15 @@ class Admin::NamedFiltersController < AdminController
 
   def quick_create_url(url)
     query_string = Rack::Utils.parse_nested_query URI(url).query
+    # The dates as the search page reads them. A bound that is not a date
+    # is nil, and the search leaves it out.
+    search = SearchFilters.new(query_string.slice('date_from', 'date_to', 'date_format'))
+    date_from = search.parse_date(search.date_from, to: false)
+    date_to = search.parse_date(search.date_to, to: true)
 
     named_filter_values = { name: permitted_params[:name],
                             language_id: (query_string["language"][0] if query_string["language"]),
-                            user_id: (query_string["user"][0] if query_string["user"]),
+                            user_id: (query_string["contributor"][0] if query_string["contributor"]),
                             topic_id: (query_string["topic"][0] if query_string["topic"]),
                             theme_id:  (query_string["theme"][0] if query_string["theme"]),
                             region_id:  (query_string["region"][0] if query_string["region"]),
@@ -69,10 +74,16 @@ class Admin::NamedFiltersController < AdminController
                             document_type_id:  (query_string["document_type"][0] if query_string["document_type"]),
                             project_id: (permitted_params[:project_id] if query_string["project_id"]),
                             q:  (query_string["q"]if query_string["q"]),
-                            date_from:  (query_string["date_from"] if query_string["date_from"]),
-                            date_to: (query_string["date_to"]  if query_string["date_to"]),
-                            date_format: (query_string["date_format"][0] if query_string["date_format"])
+                            date_from: (calendar_date(date_from) if date_from),
+                            date_to: (calendar_date(date_to) if date_to),
+                            date_format: search.date_format
                           }
     @named_filter = NamedFilter.new named_filter_values
+  end
+
+  # A date made of the time's numbers. Time#to_date would move a date
+  # before 1582 onto the Julian calendar and change its numbers.
+  def calendar_date(time)
+    Date.new(time.year, time.month, time.day)
   end
 end

@@ -9,9 +9,10 @@
           = f.input :quick_create_url
           - # todo: move the fetch part into the controller
           = f.input :user_id, collection: User.enabled.editors
-          = f.input :date_from, include_blank: true
-          = f.input :date_to, include_blank: true
-          = f.input :date_format
+          = f.input :date_from, as: :date, html5: true
+          = f.input :date_to, as: :date, html5: true
+          = f.input :date_format, collection: [['CE', 'ce'], ['AH', 'ah']], include_blank: true,
+            hint: 'The dates apply only when a format is chosen. For AH, type the AH year, month and day in the date fields.'
           = f.input :language_id, collection: Language.where({})
           = f.input :invert_language_id, label: "Invert Language"
           = f.input :topic_id, collection: Topic.where({})

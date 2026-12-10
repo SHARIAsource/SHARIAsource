@@ -383,6 +383,39 @@ RSpec.describe 'Search', :solr, type: :request do
       expect(titles("/projects/#{project.slug}", page: 2)).to eq names.sort.last(1)
     end
 
+    # See #148. A filter's range keeps both ends, as the search page does.
+    it 'lists only the documents inside the CE date range of its filter' do
+      named_filter(topic: topic, date_format: 'ce',
+                   date_from: Date.new(1900, 1, 1), date_to: Date.new(1950, 6, 15))
+      document('Waqf Deed', topics: [topic], gregorian_year: 1850, gregorian_month: 6, gregorian_day: 15)
+      document('Bequest Register', topics: [topic], gregorian_year: 1900, gregorian_month: 1, gregorian_day: 1)
+      document('Fatwa on Coinage', topics: [topic], gregorian_year: 1950, gregorian_month: 6, gregorian_day: 15)
+      document('Court Record', topics: [topic], gregorian_year: 1950, gregorian_month: 6, gregorian_day: 16)
+      expect(titles("/projects/#{project.slug}")).to eq ['Bequest Register', 'Fatwa on Coinage']
+    end
+
+    it 'reads the date range of an AH filter as AH dates' do
+      # 15 June 1950 is 1 Ramadan 1369, and 16 June 1950 is 2 Ramadan.
+      named_filter(topic: topic, date_format: 'ah',
+                   date_from: Date.new(1300, 1, 1), date_to: Date.new(1369, 9, 1))
+      document('Waqf Deed', topics: [topic], gregorian_year: 1850, gregorian_month: 6, gregorian_day: 15)
+      document('Fatwa on Coinage', topics: [topic], gregorian_year: 1950, gregorian_month: 6, gregorian_day: 15)
+      document('Court Record', topics: [topic], gregorian_year: 1950, gregorian_month: 6, gregorian_day: 16)
+      expect(titles("/projects/#{project.slug}")).to eq ['Fatwa on Coinage']
+    end
+
+    # As the search page ignores dates under All. Filters saved before the
+    # format was a choice can hold dates that nobody chose.
+    it 'ignores the date range of a filter with no CE or AH format' do
+      filter = named_filter(topic: topic, date_from: Date.new(2017, 9, 29), date_to: Date.new(2017, 9, 29))
+      document('Waqf Deed', topics: [topic], gregorian_year: 1850, gregorian_month: 6, gregorian_day: 15)
+      document('Fatwa on Coinage', topics: [topic], gregorian_year: 1950, gregorian_month: 6, gregorian_day: 15)
+      [nil, '', 'c', 'MyString'].each do |format|
+        filter.update!(date_format: format)
+        expect(titles("/projects/#{project.slug}")).to eq(['Fatwa on Coinage', 'Waqf Deed']), "format #{format.inspect}"
+      end
+    end
+
     # A filter has no sort order of its own. See #148.
     it 'does not take the sort of its sidebar from a filter' do
       named_filter(topic: topic, sort: 'recent')

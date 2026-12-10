@@ -46,6 +46,14 @@ class ProjectsController < ApplicationController
           query.with(:topic_ids, filters.topic.id) if filters.topic
           query.with(:id, filters.named_filter_additional_documents.map(&:id).flatten) if filters.named_filter_additional_documents.any?
           query.without(:id, filters.named_filter_excluded_documents.map(&:id).flatten) if filters.named_filter_excluded_documents.any?
+          # As on the search page, the range applies only under a CE or AH
+          # format, and both ends are kept. Sunspot turns a date into a time
+          # as it does a document's own date.
+          date_field = { 'ce' => :gregorian_date, 'ah' => :lunar_hijri_date }[filters.date_format]
+          if date_field
+            query.with(date_field).greater_than_or_equal_to(filters.date_from) if filters.date_from
+            query.with(date_field).less_than(filters.date_to + 1.day) if filters.date_to
+          end
           query.order_by(:name)
         end
         @search.push(search)
