@@ -82,8 +82,10 @@ class Admin::NamedFiltersController < AdminController
   end
 
   # A date made of the time's numbers. Time#to_date would move a date
-  # before 1582 onto the Julian calendar and change its numbers.
+  # before 1582 onto the Julian calendar and change its numbers. An AH
+  # date whose numbers have no CE day, such as 1582/10/10, cannot be
+  # stored, so it is left out like any bound that is not a date (see #177).
   def calendar_date(time)
-    Date.new(time.year, time.month, time.day)
+    Date.new(time.year, time.month, time.day) if Date.valid_date?(time.year, time.month, time.day)
   end
 end

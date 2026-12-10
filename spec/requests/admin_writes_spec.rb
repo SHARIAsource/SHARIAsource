@@ -216,6 +216,14 @@ RSpec.describe 'Admin writes', type: :request do
                                         date_to: Date.new(1440, 2, 29), user: contributor)
     end
 
+    # A date column cannot hold an AH date whose numbers have no CE day,
+    # such as 1582/10/10 (see #177). It is left out, like a bound that is
+    # not a date.
+    it 'quick-creates a filter from a search whose AH date has no CE day of its numbers' do
+      filter = quick_create('Example Reform Filter', 'q=&date_format=ah&date_from=1582%2F10%2F10&date_to=1582%2F12%2F01')
+      expect(filter).to have_attributes(date_format: 'ah', date_from: nil, date_to: Date.new(1582, 12, 1))
+    end
+
     it 'deletes a filter' do
       filter = NamedFilter.create!(name: 'Example Filter To Delete', parent: parent)
       delete "/admin/named_filters/#{filter.id}"
