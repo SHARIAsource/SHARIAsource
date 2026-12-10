@@ -73,6 +73,32 @@ test('Unselect All in a sidebar filter block clears only that block', async ({ p
   expect(sent.filter((path) => path.startsWith('/projects/'))).toEqual([]);
 });
 
+// see #161: each date field was drawn as three drop-downs with one name,
+// so the search got three values for each field.
+test('the project sidebar sends one value for each date field, and the search keeps to the dates', async ({ page }) => {
+  await page.goto('/projects/example-project-3');
+  const sidebar = page.locator('.search-sidebar');
+  await sidebar.locator('.filter-date .expand-contract').click();
+  await sidebar.locator('select[name=date_format]').selectOption('ce');
+
+  // Sends the sidebar's search with a CE date range, and returns the
+  // result count of the answer.
+  const search = async (from: string, to: string) => {
+    await sidebar.locator('[name=date_from]').fill(from);
+    await sidebar.locator('[name=date_to]').fill(to);
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === '/search');
+    await sidebar.getByRole('button', { name: 'Search' }).click();
+    const response = await answered;
+    const sent = new URL(response.url()).searchParams;
+    expect(sent.getAll('date_from')).toEqual([from]);
+    expect(sent.getAll('date_to')).toEqual([to]);
+    return Number((await response.text()).match(/<span class="count">(\d+) result/)![1]);
+  };
+  // The seeded documents are dated the day the dataset was loaded.
+  expect(await search('01/01/2000', '12/31/2999')).toBeGreaterThan(0);
+  expect(await search('01/01/1900', '12/31/1999')).toBe(0);
+});
+
 // see #160: a click on a block's title opened the block, and the block
 // closed again once the next animation had run.
 for (const path of ['/search?q=', '/projects/example-project-3']) {

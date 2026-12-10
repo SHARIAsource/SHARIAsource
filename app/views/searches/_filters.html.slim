@@ -33,13 +33,17 @@
         /   input type="radio" name='date_format' value='ah' id='ah' class="date_format check-label"
         /     label for='ah' AH
         .clearfix
+          / Text fields on every page. On a project page the form's object
+          / is a named filter, whose date columns would get a date select.
           .date-block
             = f.input :date_from,
+            as: :string,
             label: 'From:',
             placeholder: 'mm/dd/yyyy',
             input_html: { name: :date_from, value: params[:date_from] }
           .date-block
             = f.input :date_to,
+              as: :string,
               label: 'To:',
               placeholder:'mm/dd/yyyy',
               input_html: { name: :date_to, value: params[:date_to] }
