@@ -171,19 +171,20 @@ jobs:
         RUBY
     # The load balancer replaces a task whose /healthz answers 503. Start
     # the stack waited for the 200; this stops the database and expects
-    # the 503, so it must stay the last step that uses the stack. The
-    # 503 comes at once here. The retry stays because no connect timeout
-    # is set, so a worker can still hang when the database's address
-    # stops answering (see #129).
+    # the 503, so it must stay the last step that uses the stack. With
+    # the database stopped the 503 comes at once. The 10-second limit
+    # allows for a new connection to an address that does not answer:
+    # connect_timeout in database.yml ends each attempt after 3 seconds,
+    # and a worker whose connection was closed makes two (see #129). This
+    # step does not cover a database that goes silent while a worker
+    # holds an open connection. That query hangs until unicorn kills the
+    # worker, and no connect timeout applies (see #152).
     - name: Check that /healthz answers 503 without the database
       run: |
         docker compose stop db
-        for attempt in $(seq 18); do
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://localhost:8080/healthz || true)
-          echo "/healthz answered $code"
-          if [ "$code" = 503 ]; then exit 0; fi
-        done
-        exit 1
+        code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://localhost:8080/healthz || true)
+        echo "/healthz answered $code"
+        test "$code" = 503
     - name: Show the logs of the stack
       if: failure()
       run: docker compose logs

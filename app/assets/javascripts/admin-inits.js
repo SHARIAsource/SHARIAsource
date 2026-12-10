@@ -1,5 +1,12 @@
 var ready;
 
+// TinyMCE 6 takes the styles off content pasted from outside the editor
+// only in Chrome and Safari (paste_remove_styles_if_webkit). This does it
+// in every browser, and keeps the structure: paragraphs, bold, links.
+var removePastedStyles = function(editor, args) {
+  if (!args.internal) $(args.node).find('[style]').removeAttr('style')
+}
+
 ready = function() {
   $(document).foundation()
 
@@ -10,7 +17,7 @@ ready = function() {
   tinymce.init({
     selector: 'textarea.wysiwyg',
     toolbar: 'formatselect styleselect | bold italic underline strikethrough superscript | bullist numlist blockquote | link unlink | image media table | undo redo | ltr rtl | code',
-    plugins: 'link image table paste directionality media autosave code',
+    plugins: 'link image table directionality media autosave code',
     browser_spellcheck: true,
     style_formats: [{
       title: 'Footnote',
@@ -20,7 +27,7 @@ ready = function() {
     menubar: false,
     autosave_restore_when_empty: true,
     statusbar: false,
-    paste_remove_styles: true,
+    paste_postprocess: removePastedStyles,
     height: 250,
     extended_valid_elements : "iframe[src|frameborder|style|scrolling|class|width|height|name|align],script[async|src|charset]",
     content_css: $('meta[name="tinymce-content-css"]').attr('content')
@@ -29,12 +36,12 @@ ready = function() {
   tinymce.init({
     selector: 'textarea.wysiwyg-summary',
     toolbar: 'italic link unlink | bold italic underline strikethrough superscript | bullist numlist blockquote | image media | undo redo',
-    plugins: 'link image media paste autosave',
+    plugins: 'link image media autosave',
     browser_spellcheck: true,
     menubar: false,
     autosave_restore_when_empty: true,
     statusbar: false,
-    paste_remove_styles: true,
+    paste_postprocess: removePastedStyles,
     height: 150,
     content_css: $('meta[name="tinymce-content-css"]').attr('content')
   })
