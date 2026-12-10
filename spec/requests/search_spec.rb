@@ -258,10 +258,9 @@ RSpec.describe 'Search', :solr, type: :request do
     let(:topic) { Topic.create!(name: 'Endowments') }
     let(:region) { Region.create!(name: 'Anatolia') }
 
-    # With an empty query, as the admin form saves one. Saved without
-    # validation: see spec/models/named_filter_spec.rb.
+    # With an empty query, as the admin form saves one.
     def named_filter(**attrs)
-      NamedFilter.new(name: 'Filter', q: '', project: project, **attrs).tap { |filter| filter.save!(validate: false) }
+      NamedFilter.create!(name: 'Filter', q: '', project: project, **attrs)
     end
 
     it 'lists the published documents of its filters, by filter and then by title' do

@@ -1,7 +1,7 @@
 - f = locals[:f]
 
 p.result-count
-  - desc = @filters.map(&:q).delete_if(&:empty?).present? ? " for \"#{@filters.map(&:q).join(' ')}\"" : ''
+  - desc = @filters.map(&:q).delete_if(&:blank?).present? ? " for \"#{@filters.map(&:q).join(' ')}\"" : ''
 span.count= "#{@named_results.total_entries} #{'result'.pluralize(@named_results.total_entries)}#{desc}"
 = f.input :sort, collection: [['Best Match', ''], ['Recent First', 'recent'], ['Oldest First', 'oldest'], ['Author Last Name', 'author']], include_blank: false, label: 'Sort by:', input_html: { name: 'sort' }
 

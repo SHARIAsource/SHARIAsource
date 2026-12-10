@@ -8,8 +8,7 @@ RSpec.describe 'Admin pages', type: :request do
 
   before(:context) do
     Tag.create!(name: 'Example Tag')
-    # Saved without validation: see spec/models/named_filter_spec.rb.
-    NamedFilter.new(name: 'Example Filter', q: 'Example').save!(validate: false)
+    NamedFilter.create!(name: 'Example Filter', q: 'Example')
     Document.find_by!(title: 'Example Special Collections').update!(published: false)
     # An Editor who is not an admin edits only the accounts under them.
     User.find_by!(email: 'contributor@example.org')

@@ -117,24 +117,71 @@ RSpec.describe 'Public pages', type: :request do
         expect(response.body).to include(%(src="#{with_image.reload.image.corner_cut.url}"))
       end
 
-      it 'renders a project page' do
+      # See #100: a project without a description made the page answer 500.
+      it 'renders a project page when the project has no description' do
         project = Project.find_by!(name: 'Example Project 1')
-        # The seeds leave the description nil; the admin form saves "".
-        project.update!(description: '<p>An invented project.</p>')
+        expect(project.description).to be_nil
         get "/projects/#{project.slug}"
-        expect_page 'Example Project 1 | SHARIAsource', 'An invented project.'
+        expect_page 'Example Project 1 | SHARIAsource', 'Project Profile'
+        expect(response.body).not_to include('Show More')
         expect(response.body.include?('Edit This Project')).to eq as_editor
       end
 
       it 'renders a project page filtered by a named filter' do
         project = Project.find_by!(name: 'Example Project 1')
-        project.update!(description: '<p>An invented project.</p>')
-        # Saved without validation: see spec/models/named_filter_spec.rb.
-        filter = NamedFilter.new(name: 'Example Filter', q: 'Example', project: project)
-        filter.save!(validate: false)
+        filter = NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project)
         # The project page's filter boxes send the ids as a list.
         get "/projects/#{project.slug}", params: { named_filter_id: [filter.id] }
         expect_page 'Example Project 1 | SHARIAsource', 'Example Filter'
+      end
+
+      # See #101: the project page linked to this form in 2017, and it
+      # answered 500 since. It now sends the visitor to the query form,
+      # which the page's scripts expect.
+      it 'sends a named filter in the path to the same filter in the query' do
+        project = Project.find_by!(name: 'Example Project 1')
+        filter = NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project)
+        get "/projects/#{project.slug}/#{filter.id}"
+        expect(response).to have_http_status(:moved_permanently)
+        expect(response).to redirect_to("/projects/#{project.slug}?named_filter_id%5B%5D=#{filter.id}")
+        follow_redirect!
+        expect_page 'Example Project 1 | SHARIAsource', 'Example Filter'
+        expect(Nokogiri::HTML(response.body).at_css("#ss-cb-input-#{filter.id}")['checked']).to eq 'checked'
+      end
+
+      it 'shows an unpublished project by a filter path only to those who edit it' do
+        project = Project.find_by!(name: 'Example Project 1')
+        project.update!(published: false)
+        filter = NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project)
+        get "/projects/#{project.slug}/#{filter.id}"
+        follow_redirect!
+        if as_editor
+          expect_page 'Example Project 1 | SHARIAsource', 'Example Filter'
+        else
+          expect(response).to redirect_to('/')
+        end
+      end
+
+      # Rails answers 404 for RecordNotFound; the specs raise it instead.
+      it 'answers 404 for a named filter that does not exist' do
+        project = Project.find_by!(name: 'Example Project 1')
+        %w[0 none].each do |id|
+          get "/projects/#{project.slug}/#{id}"
+          expect { follow_redirect! }.to raise_error(ActiveRecord::RecordNotFound)
+        end
+        expect { get "/projects/#{project.slug}", params: { named_filter_id: ['0'] } }
+          .to raise_error(ActiveRecord::RecordNotFound)
+      end
+
+      # The admin's quick-create box saves no search terms when its URL has
+      # none.
+      it 'renders a project page with a named filter that has no search terms' do
+        project = Project.find_by!(name: 'Example Project 1')
+        filter = NamedFilter.create!(name: 'Example Filter', q: nil, project: project)
+        get "/projects/#{project.slug}"
+        expect_page 'Example Project 1 | SHARIAsource', '0 results'
+        get "/projects/#{project.slug}", params: { named_filter_id: [filter.id] }
+        expect_page 'Example Project 1 | SHARIAsource', '0 results'
       end
 
       it 'serves the documents feed' do

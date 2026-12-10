@@ -104,9 +104,7 @@ RSpec.describe 'Admin writes', type: :request do
   end
 
   describe '/admin/named_filters' do
-    # Saved without validation, as a top-level filter cannot be saved
-    # otherwise (see #99).
-    let!(:parent) { NamedFilter.new(name: 'Example Parent Filter', q: 'Example').tap { |f| f.save!(validate: false) } }
+    let!(:parent) { NamedFilter.create!(name: 'Example Parent Filter', q: 'Example') }
     let(:document) { Document.find_by!(title: 'Example Historical Primary Sources') }
     let(:fields) do
       {
@@ -142,7 +140,6 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'creates a top-level filter' do
-      pending('fails on main, see #99')
       post '/admin/named_filters', params: { named_filter: fields.merge(parent_id: '') }
       expect(response).to redirect_to('/admin/named_filters')
       expect(NamedFilter.find_by!(name: 'Example Filter').parent).to be_nil
@@ -188,13 +185,40 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'makes the slug from the name when the slug box is empty' do
-      pending('fails on main, see #120')
       post '/admin/projects', params: { project: fields.merge(slug: '') }
+      # A second one would collide with an empty slug.
+      post '/admin/projects', params: { project: fields.merge(name: 'Example Project 5', slug: '') }
       expect(Project.find_by!(name: 'Example Project 4').slug).to eq 'example-project-4'
+      expect(Project.find_by!(name: 'Example Project 5').slug).to eq 'example-project-5'
+    end
+
+    it 'makes the slug from the name when the slug box is cleared' do
+      project = Project.find_by!(name: 'Example Project 1')
+      patch "/admin/projects/#{project.slug}", params: { project: fields.merge(slug: '') }
+      expect(project.reload.slug).to eq 'example-project-4'
+    end
+
+    it 'adds a suffix to a slug made from the name when another project has that slug' do
+      project = Project.find_by!(name: 'Example Project 1')
+      patch "/admin/projects/#{project.slug}", params: { project: fields.merge(name: 'Example Project 2', slug: '') }
+      expect(project.reload.slug).to start_with('example-project-2-')
+      expect(URI(response.location).path).to eq "/admin/projects/#{project.slug}/edit"
+    end
+
+    it "shows the form again when the slug box has another project's slug" do
+      project = Project.find_by!(name: 'Example Project 1')
+      patch "/admin/projects/#{project.slug}", params: { project: fields.merge(slug: 'example-project-2') }
+      expect(response).to have_http_status(:ok)
+      form = Nokogiri::HTML(response.body)
+      expect(form.text).to include('Project slug should be unique')
+      expect(form.at_css('#project_name')['value']).to eq 'Example Project 4'
+      expect(form.at_css('#project_slug')['value']).to eq 'example-project-2'
+      # The form still saves to this project, not the one with the slug.
+      expect(form.at_css("form#edit_project_#{project.id}")['action']).to eq '/admin/projects/example-project-1'
+      expect(project.reload.slug).to eq 'example-project-1'
     end
 
     it 'updates a project and the roles of its people' do
-      pending('fails on main, see #85')
       project = Project.find_by!(name: 'Example Project 1')
       membership = project.projects_users.first
       patch "/admin/projects/#{project.slug}", params: { project: fields.merge(

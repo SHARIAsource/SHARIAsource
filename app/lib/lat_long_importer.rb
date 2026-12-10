@@ -21,7 +21,7 @@ module LatLongImporter
     def self.find_and_update_region(name, latitude, longitude)
       puts "#{name} is updating"
       region = Region.find_by_name name
-      region.update_attributes(latitude: latitude, longitude: longitude)
+      region.update(latitude: latitude, longitude: longitude)
     end
 
     def self.create_struct_from_row(r)

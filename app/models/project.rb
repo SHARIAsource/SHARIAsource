@@ -23,4 +23,10 @@ class Project < ActiveRecord::Base
     where(published: true)
   end
 
+  # The admin form sends an empty slug box as "", but friendly_id makes a
+  # slug from the name only when the slug is nil.
+  def slug=(value)
+    super(value.presence)
+  end
+
 end

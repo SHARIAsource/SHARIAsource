@@ -34,7 +34,7 @@ namespace :authors do
         user = User.where("first_name || ' ' || last_name = ?", author.name).first
 
         if user
-          author.update_attributes!(user_id: user.id)
+          author.update!(user_id: user.id)
           puts "\t- FOUND and updated"
         end
       end

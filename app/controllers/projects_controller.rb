@@ -11,16 +11,13 @@ class ProjectsController < ApplicationController
     end
   end
 
-  def search
-    render :show
-  end
-
   private
   def fetch_filters
     filter_ids = params[:named_filter_id]
     # clicking a filter updates the URL, see if anything has been selected
     if filter_ids.present?
-      @filters = NamedFilter.find(filter_ids)
+      # Usually a list, but ?named_filter_id=5 gives one id.
+      @filters = NamedFilter.find(Array(filter_ids))
       @check_filters = true
     else
       @filters = @project.named_filters.to_ary
