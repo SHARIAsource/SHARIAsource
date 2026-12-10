@@ -16,8 +16,11 @@ ready = function() {
 
   tinymce.init({
     selector: 'textarea.wysiwyg',
-    toolbar: 'formatselect styleselect | bold italic underline strikethrough superscript | bullist numlist blockquote | link unlink | image media table | undo redo | ltr rtl | code',
-    plugins: 'link image table directionality media autosave code',
+    // TinyMCE 6 names the format and style drop-downs blocks and styles,
+    // and the list buttons come from the lists plugin. It leaves out a
+    // toolbar item it does not know without a message.
+    toolbar: 'blocks styles | bold italic underline strikethrough superscript | bullist numlist blockquote | link unlink | image media table | undo redo | ltr rtl | code',
+    plugins: 'link lists image table directionality media autosave code',
     browser_spellcheck: true,
     style_formats: [{
       title: 'Footnote',
@@ -36,7 +39,7 @@ ready = function() {
   tinymce.init({
     selector: 'textarea.wysiwyg-summary',
     toolbar: 'italic link unlink | bold italic underline strikethrough superscript | bullist numlist blockquote | image media | undo redo',
-    plugins: 'link image media autosave',
+    plugins: 'link lists image media autosave',
     browser_spellcheck: true,
     menubar: false,
     autosave_restore_when_empty: true,
