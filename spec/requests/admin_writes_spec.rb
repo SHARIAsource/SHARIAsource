@@ -406,6 +406,22 @@ RSpec.describe 'Admin writes', type: :request do
       expect(document.published_at).to be_within(1.minute).of(Time.current)
     end
 
+    # Publishing changes no content, so the buttons leave the review mark
+    # alone, whoever clicks them. See #140.
+    { 'a reviewer' => true, 'an Editor who may not review' => false }.each do |who, admin|
+      it "keeps a document reviewed when #{who} unpublishes and publishes it from a button" do
+        editor.update!(is_admin: admin)
+        document.update!(reviewed: true, reviewing_user: editor)
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'true' } }
+        # The Publish button on the page of a document that references it.
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
+        patch "/admin/documents/#{document.id}", params: { document: { document_show_page: 'true', published: 'true' } }
+        expect(document.reload).to have_attributes(published: true, reviewed: true)
+        expect(document.document_reviews.map(&:user)).to eq [editor]
+      end
+    end
+
     it 'keeps a document behind its password when a list button unpublishes it' do
       document.update!(use_content_password: true, content_password: 'example1')
       patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }

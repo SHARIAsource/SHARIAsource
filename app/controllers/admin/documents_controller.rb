@@ -70,8 +70,10 @@ class Admin::DocumentsController < AdminController
     # create new translators
     update_params[:translator_ids] = create_new_attributes update_params[:translator_ids], Translator if update_params[:translator_ids].present?
 
-    # This forces any edit by a non-reviewer to set reviewed to false
-    update_params[:reviewed] ||= '0'
+    # This forces any edit by a non-reviewer to set reviewed to false. Only
+    # the form sends content_password. The Publish and Unpublish buttons
+    # send published alone, change no content and leave the mark alone.
+    update_params[:reviewed] ||= '0' if params[:document].key?(:content_password)
 
     # Recorded as the reviewer if the form marks the document reviewed.
     @document.reviewing_user = current_user
