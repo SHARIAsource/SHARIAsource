@@ -27,7 +27,7 @@ class Admin::ProjectsController < AdminController
   def update
     begin
       if @project.update permitted_params
-        redirect_to edit_admin_project_path @project, notice: 'Project updated successfully'
+        redirect_to edit_admin_project_path(@project), notice: 'Project updated successfully'
       else
         flash.now[:error] = @project.errors.full_messages.to_sentence
         render :edit

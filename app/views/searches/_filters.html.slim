@@ -22,10 +22,14 @@
       .filter-content
         / search_calendar.js finds the date controls by these ids, which a
         / project page's form, built on a named filter, would not give them.
+        / The reader's format, or the search's default when the address has
+        / none. Not the form object's: on a project page that is a named
+        / filter, whose stored format is its own.
         .date-block.format
           = f.input :date_format,
             as: :select,
             collection: [['All', ''],['AH', 'ah'], ['CE', 'ce']],
+            selected: params.fetch(:date_format, SearchFilters.new.date_format),
             label: 'Format:',
             input_html: { name: 'date_format', value: params[:date_format], id: 'search_filters_date_format' }
         / .date-block.format

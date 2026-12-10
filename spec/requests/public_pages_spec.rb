@@ -264,6 +264,27 @@ RSpec.describe 'Public pages', type: :request do
       expect(links.map { |a| a['href'] }.uniq).to match_array people.values.map { |person| "/contributors/#{person.id}" }
     end
 
+    # See #174: on a project page the list showed the last named filter's
+    # stored format, usually blank, which is All.
+    it 'starts the sidebar date format on CE, unless the address names one' do
+      project = Project.find_by!(name: 'Example Project 1')
+      NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project, date_format: 'ah')
+      contributor = User.find_by!(email: 'contributor@example.org')
+      selected = lambda do |path|
+        get path
+        expect(response).to have_http_status(:ok)
+        Nokogiri::HTML(response.body).css('select[name=date_format] option[selected]').map { |option| option['value'] }
+      end
+
+      ["/projects/#{project.slug}", '/search?q=', "/contributors/#{contributor.id}"].each do |path|
+        expect(selected.call(path)).to eq(['ce']), path
+      end
+      ["/projects/#{project.slug}?", '/search?q=&'].each do |path|
+        expect(selected.call("#{path}date_format=ah")).to eq(['ah']), path
+        expect(selected.call("#{path}date_format=")).to eq(['']), path
+      end
+    end
+
     # Tag suggestions were removed. See #89.
     it 'shows no tag suggestion form on a document page' do
       get "/documents/#{document.id}"

@@ -224,6 +224,25 @@ RSpec.describe 'Admin writes', type: :request do
       expect(filter).to have_attributes(date_format: 'ah', date_from: nil, date_to: Date.new(1582, 12, 1))
     end
 
+    # See #178: the select listed only Editors, so it showed this filter's
+    # contributor as blank, and a save cleared it.
+    it 'keeps a contributor who is not an Editor when the edit form is saved' do
+      contributor = User.find_by!(email: 'contributor@example.org')
+      expect(contributor.is_editor).to be false
+      filter = NamedFilter.create!(name: 'Example Contributor Filter', user: contributor)
+
+      get "/admin/named_filters/#{filter.id}/edit"
+      select = Nokogiri::HTML(response.body).at_css('select[name="named_filter[user_id]"]')
+      shown = select.css('option[selected]').map { |option| option['value'] }
+      expect(shown).to eq [contributor.id.to_s]
+      expect(select.css('option').map { |option| option['value'] }).to include(editor.id.to_s)
+
+      # The form sends what the select shows.
+      patch "/admin/named_filters/#{filter.id}", params: { named_filter: { name: filter.name, user_id: shown.first.to_s } }
+      expect(response).to redirect_to('/admin/named_filters')
+      expect(filter.reload.user).to eq contributor
+    end
+
     it 'deletes a filter' do
       filter = NamedFilter.create!(name: 'Example Filter To Delete', parent: parent)
       delete "/admin/named_filters/#{filter.id}"
@@ -298,10 +317,13 @@ RSpec.describe 'Admin writes', type: :request do
           sort_order: '2', project_role: 'Project Editor', external_collaborator: '1'
         } }
       ) }
-      # The path only: the controller puts its notice in the query string.
-      expect(URI(response.location).path).to eq '/admin/projects/example-project-four/edit'
+      # See #172: the notice went into the address and was not shown.
+      expect(response).to redirect_to('/admin/projects/example-project-four/edit')
       expect_project project.reload
       expect(membership.reload).to have_attributes(sort_order: 2, project_role: 'Project Editor', external_collaborator: true)
+      follow_redirect!
+      expect(Nokogiri::HTML(response.body).css('.alert-box').map { |box| box.text.delete('×').strip })
+        .to eq ['Project updated successfully']
     end
 
     it 'deletes a project' do
