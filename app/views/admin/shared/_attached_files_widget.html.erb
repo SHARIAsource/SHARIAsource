@@ -1,3 +1,6 @@
+<%# Admin::AttachedFilesController takes files from an Editor only, so only
+    an Editor gets the box. The file list beside it shows to every user. %>
+<% if current_user.is_editor? %>
 <% uploader_id = "uploader#{rand(9999)}"%>
 <%# A new record claims the files uploaded with this token when it is saved. %>
 <%= hidden_field_tag :attached_file_token, attached_file_token, id: nil if attachable.new_record? %>
@@ -83,3 +86,4 @@ $(document).on('turbolinks:load', function() {
   waitAndInit();
 });
 </script>
+<% end %>
