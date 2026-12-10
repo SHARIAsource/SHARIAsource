@@ -132,7 +132,6 @@ class Admin::DocumentsController < AdminController
                  :alternate_authors, :featured_position, :reference_type_id,
                  :permission_giver, :document_style, :summary, :citation,
                  :alternate_editors, :alternate_translators, :alternate_years,
-                 :reviewed,
                  :document_show_page,
                  region_ids: [], theme_ids: [], topic_ids: [], tag_ids: [],
                  referenced_document_ids: [], era_ids: [], author_ids: [],
@@ -146,6 +145,10 @@ class Admin::DocumentsController < AdminController
     end
     unless current_user.requires_approval?
       whitelist << :published
+    end
+    # The form shows the reviewed box only to these users.
+    if current_user.can_review?
+      whitelist << :reviewed
     end
     if current_user.is_password_protector?
       whitelist += [:use_content_password, :content_password]

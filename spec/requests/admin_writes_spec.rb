@@ -441,6 +441,30 @@ RSpec.describe 'Admin writes', type: :request do
       expect(saved.document_reviews.map(&:user)).to eq [editor]
     end
 
+    # The form hides the box from this Editor, who is not an admin.
+    context 'for an Editor who may not review' do
+      it 'does not mark a document reviewed on update' do
+        patch "/admin/documents/#{document.id}", params: { document: fields.merge(reviewed: '1') }
+        expect(document.reload.reviewed).to be false
+        expect(document.document_reviews).to be_empty
+      end
+
+      it 'does not mark a new document reviewed' do
+        post '/admin/documents', params: { commit: 'Save and return to menu', document: fields.merge(reviewed: '1') }
+        saved = Document.find_by!(title: 'Example New Document')
+        expect(saved.reviewed).to be false
+        expect(saved.document_reviews).to be_empty
+      end
+
+      # Their edit sends the document back for review. Past reviews stay.
+      it 'clears the reviewed flag of a document it edits and keeps its reviews' do
+        document.update!(reviewed: true, reviewing_user: editor)
+        patch "/admin/documents/#{document.id}", params: { document: fields }
+        expect(document.reload.reviewed).to be false
+        expect(document.document_reviews.map(&:user)).to eq [editor]
+      end
+    end
+
     it 'deletes a document' do
       delete "/admin/documents/#{document.id}"
       expect(response).to redirect_to('/admin/documents/published')
