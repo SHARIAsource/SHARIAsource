@@ -307,36 +307,41 @@ class Document < ActiveRecord::Base
     message += " Now parsing all #{page_count} pages of text." if with_text
     Rails.logger.info message
 
-    self.pages.destroy_all
+    # Swap the pages in one transaction, so that a failure on any page
+    # leaves the old ones. CarrierWave deletes the old pages' files only
+    # once it commits, and the new pages' files if it rolls back.
+    transaction do
+      self.pages.destroy_all
 
-    # document body is being built in admin/documents_controller
-    # page_body = Body.new(document: self)
-    # page_body.save!
+      # document body is being built in admin/documents_controller
+      # page_body = Body.new(document: self)
+      # page_body.save!
 
-    pages.zip(images).each_with_index do |pair, idx|
-      page, image = pair
+      pages.zip(images).each_with_index do |pair, idx|
+        page, image = pair
 
-      source_page = Page.new(image: (image.nil? ? image : File.open(image)), number: idx + 1)
-      source_page.document_id = self.id
-      source_page.build_body # creates the body for the page
+        source_page = Page.new(image: (image.nil? ? image : File.open(image)), number: idx + 1)
+        source_page.document_id = self.id
+        source_page.build_body # creates the body for the page
 
-      if with_text
-        page = pages[idx]
-        source_page.body.text = txt_to_html(page.text)
+        if with_text
+          page = pages[idx]
+          source_page.body.text = txt_to_html(page.text)
 
-        hybrid_text = build_text_by_hybrid(page.text, image)
-        source_page.body.hybrid_text = txt_to_html(hybrid_text)
-      else
-        source_page.body.text = NO_TEXT_MESSAGE
-        source_page.body.hybrid_text = NO_TEXT_MESSAGE
+          hybrid_text = build_text_by_hybrid(page.text, image)
+          source_page.body.hybrid_text = txt_to_html(hybrid_text)
+        else
+          source_page.body.text = NO_TEXT_MESSAGE
+          source_page.body.hybrid_text = NO_TEXT_MESSAGE
+        end
+
+        source_page.save!
+        self.pages << source_page  # Add the source_page to the ActiveRecord association
+        source_page = nil
+        GC.start  # release RMagick image handles before next iteration to avoid IM memory exhaustion
       end
-
-      source_page.save!
-      self.pages << source_page  # Add the source_page to the ActiveRecord association
-      source_page = nil
-      GC.start  # release RMagick image handles before next iteration to avoid IM memory exhaustion
+      self.save!
     end
-    self.save!
 
     clean_up_temp_images(images)
 

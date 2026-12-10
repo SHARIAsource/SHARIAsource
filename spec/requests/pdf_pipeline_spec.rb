@@ -49,4 +49,48 @@ RSpec.describe 'PDF pipeline', type: :request,
     expect(response).to have_http_status(:ok)
     expect(response.body).to eq File.binread(pdf)
   end
+
+  # A rebuild that fails partway must leave the pages it was to replace:
+  # their rows, their text and their image files, and no files of its own.
+  # The error still reaches Sidekiq, and the document is no longer shown as
+  # being processed. See #92.
+  context 'when a rebuild fails' do
+    def snapshot
+      document.reload.pages.map { |page| [page.id, page.number, page.body.text, page.image.path, page.image.thumb.path] }
+    end
+
+    def page_files
+      Dir.glob(File.join(CarrierWave::Uploader::Base.root, 'uploads', 'page', '**', '*')).select { |path| File.file?(path) }
+    end
+
+    def expect_old_pages_kept
+      aggregate_failures do
+        expect(document.reload.processing_pdf).to be false
+        expect(snapshot).to eq @pages
+        expect(page_files).to match_array(@pages.flat_map { |page| page.last(2) })
+      end
+    end
+
+    before do
+      RegeneratePdfWorker.new.perform(document.id, false)
+      document.update_column(:processing_pdf, true)
+      @pages = snapshot
+    end
+
+    it 'keeps the old pages when a step on a later page raises' do
+      allow(Document).to receive(:find_by_id).with(document.id).and_return(document)
+      calls = 0
+      allow(document).to receive(:build_text_by_hybrid) { (calls += 1) < 2 ? 'Read by OCR.' : raise('OCR failed') }
+      expect { RegeneratePdfWorker.new.perform(document.id, true) }.to raise_error('OCR failed')
+      expect(calls).to eq 2
+      expect_old_pages_kept
+    end
+
+    it 'keeps the old pages when the document cannot be saved at the end' do
+      # A document saved before a validation was added can fail it now.
+      document.update_column(:title, '')
+      expect { RegeneratePdfWorker.new.perform(document.id, false) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect_old_pages_kept
+    end
+  end
 end
