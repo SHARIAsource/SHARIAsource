@@ -7,8 +7,8 @@ class ImageUploader < CarrierWave::Uploader::Base
     "uploads/#{model.class.to_s.underscore}/#{mounted_as}/#{model.id}"
   end
 
-  def extension_white_list
-    %w(png jpg gif)
+  def extension_allowlist
+    %w(png jpg jpeg gif)
   end
 
   def default_url(*args)

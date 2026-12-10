@@ -5,8 +5,7 @@ class AttachedFileUploader < CarrierWave::Uploader::Base
     "uploads/#{model.class.to_s.underscore}/#{mounted_as}/#{model.id}"
   end
 
-  def extension_white_list
-    # TODO: Decide what to allow here
-    %w(png jpg gif)
+  def extension_allowlist
+    %w(png jpg jpeg gif)
   end
 end
