@@ -11,9 +11,15 @@ class HealthController < ActionController::Base
     render plain: 'ok'
   rescue Timeout::Error
     # A query cut short still waits on its connection, so no later request
-    # may use it. The next one opens a new connection.
-    ActiveRecord::Base.connection_pool.connections
-                      .select { |connection| connection.owner == Thread.current }.each(&:throw_away!)
+    # may use it. The next one opens a new connection. Close the socket
+    # first: while it is open, throw_away! sends DEALLOCATE for each
+    # prepared statement, and that waits on the database again.
+    ActiveRecord::Base.connection_pool.connections.each do |connection|
+      next unless connection.owner == Thread.current
+
+      connection.raw_connection.close
+      connection.throw_away!
+    end
     render plain: 'database unavailable', status: :service_unavailable
   rescue ActiveRecord::ActiveRecordError, PG::Error
     render plain: 'database unavailable', status: :service_unavailable
