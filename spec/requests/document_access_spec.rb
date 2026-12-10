@@ -116,6 +116,22 @@ RSpec.describe 'Document access', type: :request do
       expect(response.body).to include('The protected text.')
     end
 
+    it 'is sent for an unpublished document to an Editor with the right password' do
+      document.update!(published: false)
+      sign_in editor
+      send_password password: { content_password: 'invented' }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('The protected text.')
+    end
+
+    it 'is refused for an unpublished document to a signed-in user who did not contribute it, even with the right password' do
+      document.update!(published: false)
+      sign_in create(:user)
+      send_password password: { content_password: 'invented' }
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).not_to include('The protected text.')
+    end
+
     it 'is refused for an unpublished document that has no password, when no password is sent' do
       document.update!(published: false, use_content_password: false, content_password: nil)
       send_password password: { other: '' }
