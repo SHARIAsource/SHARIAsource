@@ -1,6 +1,8 @@
 <% uploader_id = "uploader#{rand(9999)}"%>
 <%# A new record claims the files uploaded with this token when it is saved. %>
 <%= hidden_field_tag :attached_file_token, attached_file_token, id: nil if attachable.new_record? %>
+<%# Why the last file was refused. Above the box, which scrolls. %>
+<small id="<%= uploader_id %>_error" class="error" role="alert" style="display: none"></small>
 <div id="<%= uploader_id%>" class="uploader" data-upload-url="<%= admin_attached_files_url(id: attachable.id, type: attachable.class.name) %>">
 </div>
 
@@ -22,7 +24,8 @@ $(document).on('turbolinks:load', function() {
           filters: {
               max_file_size: '5mb',
               mime_types: [
-                  {title : "Image files", extensions : "jpg,jpeg,png"}
+                  // The extensions AttachedFileUploader allows.
+                  {title : "Image files", extensions : "jpg,jpeg,png,gif"}
               ]
           },
           multipart_params: {authenticity_token: auth_token, token: '<%= j attached_file_token %>'},
@@ -56,8 +59,13 @@ $(document).on('turbolinks:load', function() {
           },
           complete: function(uploader, error, file, status) {
           },
-          error: function(uploader, error, file, status) {
-              console.log(error);
+          // The widget writes its own message into its header, which
+          // _attached_files.scss hides, so show it here. The server answers
+          // a refused file with a 422 whose text gives the reason.
+          error: function(event, args) {
+              var error = args.error;
+              var message = error.status === 422 ? error.response : error.message;
+              $('#<%= uploader_id %>_error').text(message).show();
           }
       });
       $('.plupload_droptext').html('Upload images here. Then drag its thumbnail from the right side into your content below.');

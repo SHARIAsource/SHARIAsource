@@ -147,6 +147,20 @@ RSpec.describe 'Admin uploads', type: :request do
       expect(response.body).to include(attached.file.url)
     end
 
+    # The upload box shows the reason to the user. See #164.
+    it 'answers a refused file with a 422 and a reason that names the allowed types' do
+      page = Misc.find_by!(slug: 'about')
+      notes = Rack::Test::UploadedFile.new(StringIO.new('Invented notes.'), 'text/plain', original_filename: 'notes.txt')
+      expect do
+        post "/admin/attached_files?id=#{page.id}&type=Misc", params: {
+          authenticity_token: 'example-token', token: 'example-token', name: 'notes.txt', file: notes
+        }
+      end.not_to change(AttachedFile, :count)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.media_type).to eq 'text/plain'
+      expect(response.body).to eq 'File You are not allowed to upload "txt" files, allowed types: png, jpg, jpeg, gif'
+    end
+
     # Each form with the upload box on its new page: its path, the fields
     # it sends, a change that makes the save fail, and the saved record.
     # See #141.

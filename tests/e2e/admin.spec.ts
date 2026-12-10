@@ -9,8 +9,11 @@ const known: RegExp[] = [];
 
 // Signs in through the login form, then records every script error and
 // failed request on every page the test opens, and checks them at the end.
-const test = base.extend({
-  page: async ({ page }, use) => {
+// A test sets a pattern for the problems it causes on purpose with
+// test.use({ expected }). Playwright would read a list as [value, options].
+const test = base.extend<{ expected: RegExp | undefined }>({
+  expected: [undefined, { option: true }],
+  page: async ({ page, expected }, use) => {
     const problems: string[] = [];
     page.on('pageerror', (error) => problems.push(`script error on ${page.url()}: ${error.message}`));
     page.on('console', (message) => {
@@ -37,7 +40,7 @@ const test = base.extend({
 
     await use(page);
 
-    expect(problems.filter((problem) => !known.some((pattern) => pattern.test(problem)))).toEqual([]);
+    expect(problems.filter((problem) => ![...known, expected].some((pattern) => pattern?.test(problem)))).toEqual([]);
   },
 });
 
@@ -182,6 +185,37 @@ test('a file attached on the new misc page form stays after a save that fails', 
   await expect(page.locator('.alert-box', { hasText: 'Misc. page created successfully' })).toBeVisible();
   await openEditForm(page, '/admin/miscs', title);
   await expect(page.locator('.file-list img[alt="tiny.png"]')).toHaveCount(1);
+});
+
+// The box takes the extensions AttachedFileUploader allows, and shows why
+// the server refused a file. See #164.
+test.describe('the attached-files box', () => {
+  // The refusal is a 422, and Chromium logs the failed request.
+  test.use({ expected: /^422 .*\/admin\/attached_files|status of 422/ });
+
+  test('takes a gif, and shows why the server refused a file', async ({ page }) => {
+    await page.goto('/admin/miscs/new');
+    await expectUploader(page);
+    const input = page.locator('.attached-files-outer input[type=file]');
+    const sent = () => page.waitForResponse((response) => response.url().includes('/admin/attached_files'));
+
+    // One transparent pixel.
+    const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+    let uploaded = sent();
+    await input.setInputFiles({ name: 'pixel.gif', mimeType: 'image/gif', buffer: gif });
+    expect((await uploaded).status()).toBe(200);
+    await expect(page.locator('.file-list img[alt="pixel.gif"]')).toHaveCount(1);
+
+    // The box's filter stops most refused files before they are sent.
+    // Lift it, so the server makes the refusal.
+    await page.evaluate(() => (window as any).$('.uploader').plupload('getUploader').setOption('filters', {}));
+    uploaded = sent();
+    await input.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Invented notes.') });
+    expect((await uploaded).status()).toBe(422);
+    const reason = page.locator('.attached-files-outer [role=alert]');
+    await expect(reason).toBeVisible();
+    await expect(reason).toHaveText('File You are not allowed to upload "txt" files, allowed types: png, jpg, jpeg, gif');
+  });
 });
 
 // The document tables load their rows from the server, which sorts, pages
