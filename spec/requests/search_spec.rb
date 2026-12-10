@@ -383,6 +383,13 @@ RSpec.describe 'Search', :solr, type: :request do
       expect(titles("/projects/#{project.slug}", page: 2)).to eq names.sort.last(1)
     end
 
+    # A filter has no sort order of its own. See #148.
+    it 'does not take the sort of its sidebar from a filter' do
+      named_filter(topic: topic, sort: 'recent')
+      titles("/projects/#{project.slug}")
+      expect(Nokogiri::HTML(response.body).at_css('select[name=sort] option[selected]')).to be_nil
+    end
+
     # See #138.
     it 'lists a scan whose first page has no image' do
       named_filter(topic: topic)

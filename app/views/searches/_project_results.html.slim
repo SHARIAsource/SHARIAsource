@@ -3,7 +3,8 @@
 p.result-count
   - desc = @filters.map(&:q).delete_if(&:blank?).present? ? " for \"#{@filters.map(&:q).join(' ')}\"" : ''
 span.count= "#{@named_results.total_entries} #{'result'.pluralize(@named_results.total_entries)}#{desc}"
-= f.input :sort, collection: [['Best Match', ''], ['Recent First', 'recent'], ['Oldest First', 'oldest'], ['Author Last Name', 'author']], include_blank: false, label: 'Sort by:', input_html: { name: 'sort' }
+/ The form's object is a named filter, which has no sort order to show.
+= f.input :sort, collection: [['Best Match', ''], ['Recent First', 'recent'], ['Oldest First', 'oldest'], ['Author Last Name', 'author']], include_blank: false, selected: nil, label: 'Sort by:', input_html: { name: 'sort' }
 
 .result-list
   - @named_results.each do |result|

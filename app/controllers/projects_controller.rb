@@ -71,39 +71,6 @@ class ProjectsController < ApplicationController
     @acknowledged_users = @project.projects_users.where(project_role: "Research Assistant").or(@project.projects_users.where(project_role: "Student Editor"))
   end
 
-  def permitted_params
-    params.permit(:utf8, :q, :date_from, :date_to, :date_format, :sort, :page,
-                  document_type: [], language: [], contributor: [], topic: [],
-                  theme: [], region: [], era: [])
-  end
-
-  def order_field(order)
-    case order
-    when 'recent' then :gregorian_date
-    when 'oldest' then :gregorian_date
-    when 'author' then :sort_author
-    end
-  end
-
-  def order_direction(order)
-    order == 'recent' ? :desc : :asc
-  end
-
-  def parse_dates
-    dates = [@filters.date_from, @filters.date_to].map do |date|
-      if date.present?
-        parts = date.split '/'
-        if parts.length < 4
-          parts.reverse!.map!(&:to_i)
-          (3 - parts.length).times { parts.push(1) }
-          DateTime.new(*parts)
-        end
-      end
-    end
-    dates[1] = dates[1] + 1.day if dates[1]
-    dates
-  end
-
   def allowed_to_view
     if current_user.nil?
       @project.published
