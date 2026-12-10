@@ -47,7 +47,7 @@ class ProjectPresenter < BasePresenter
                              locale: :en_ar)[lunar_hijri_month]
       [
         "#{lunar_hijri_year} #{month} #{lunar_hijri_year}",
-        gregorian_date.to_s(:dd_month_yyyy)
+        gregorian_date.to_formatted_s(:dd_month_yyyy)
       ].join(' / ')
     end
   end
