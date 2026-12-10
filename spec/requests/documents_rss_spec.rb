@@ -35,4 +35,12 @@ describe 'GET /documents.rss', type: :request do
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('No content provided.')
   end
+
+  it 'dates an item by the time its record was made, in the RFC 822 form' do
+    document.update_column(:created_at, Time.utc(2019, 3, 20, 12))
+
+    get '/documents.rss'
+
+    expect(response.body).to include('<pubDate>Wed, 20 Mar 2019 12:00:00 +0000</pubDate>')
+  end
 end
