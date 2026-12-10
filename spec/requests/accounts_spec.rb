@@ -41,10 +41,12 @@ RSpec.describe 'Accounts', type: :request do
 
   # Staff make accounts in the admin, so there is no sign-up. See #124.
   describe 'sign-up' do
-    # Rails answers 404 for a path with no route, or with no controller
-    # behind it as /users/:id has; the specs raise it instead.
+    # Rails answers 404 for a path with no route; the specs raise it
+    # instead. /users/signup falls through to the Misc. pages, which
+    # answer 404 themselves.
     it 'has no page and refuses the form the page used to send' do
-      expect { get '/users/signup' }.to raise_error(ActionController::RoutingError)
+      get '/users/signup'
+      expect(response).to have_http_status(:not_found)
       expect {
         post '/users', params: {
           user: { email: 'new-reader@example.org', first_name: 'Example', last_name: 'Reader',

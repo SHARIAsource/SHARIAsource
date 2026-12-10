@@ -17,8 +17,8 @@
         h3= link_to item.name, url_for([item.object])
         p
           span= "Edited by "
-          = item.ordered_editors.map{ |u| link_to(u.name, user_path(u))}.join(", ").html_safe
+          = item.ordered_editors.map{ |u| link_to(u.name, contributor_path(u))}.join(", ").html_safe
           - if item.ordered_contributors.length > 0
             span= ". Contributions by "
-            = item.ordered_contributors.map{ |u| link_to(u.name, user_path(u))}.join(", ").html_safe
+            = item.ordered_contributors.map{ |u| link_to(u.name, contributor_path(u))}.join(", ").html_safe
             span= "."

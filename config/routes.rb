@@ -39,7 +39,6 @@ Rails.application.routes.draw do
   end
   resources :topics, only: [:index]
   resources :eras, only: [:index]
-  resources :users, only: [:show]
 
   namespace :admin do
     resources :users, only: [:index, :new, :edit, :create, :update, :destroy]
