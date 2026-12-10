@@ -372,8 +372,16 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'keeps the content typed into a new document' do
-      pending('fails on main, see #118')
       expect(create_document.body.text).to eq '<p>Invented content.</p>'
+    end
+
+    # The edit form shows a content box only for a document with a body.
+    it 'gives a new document a body when the form sends no content' do
+      post '/admin/documents', params: { commit: 'Save and return to menu', document: fields }
+      saved = Document.find_by!(title: 'Example New Document')
+      expect(saved.body.text).to be_nil
+      get "/admin/documents/#{saved.id}/edit"
+      expect(response.body).to include('id="document_body_attributes_text"')
     end
 
     it 'updates a document' do
@@ -399,19 +407,95 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'keeps a document behind its password when a list button unpublishes it' do
-      pending('fails on main, see #119')
       document.update!(use_content_password: true, content_password: 'example1')
       patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
       expect(document.reload).to have_attributes(published: false, use_content_password: true)
     end
 
+    # The form shows this Editor no password box, or a disabled one on a
+    # protected document, but it always sends the hidden content_password
+    # field.
+    it 'leaves the password alone for an Editor who may not set passwords' do
+      document.update!(use_content_password: true, content_password: 'example1')
+      patch "/admin/documents/#{document.id}", params: { document: fields.merge(content_password: '') }
+      expect(document.reload).to have_attributes(use_content_password: true, content_password: 'example1')
+
+      document.update!(use_content_password: false, content_password: nil)
+      patch "/admin/documents/#{document.id}", params: {
+        document: fields.merge(use_content_password: '1', content_password: 'example2')
+      }
+      expect(document.reload).to have_attributes(use_content_password: false, content_password: nil)
+    end
+
+    context 'for an Editor who may set passwords' do
+      before { editor.update!(is_password_protector: true) }
+
+      # The form has a copy of the box for each document style, and the
+      # last copy wins even when the Editor ticked the other. Ticking puts
+      # the password in the hidden content_password field.
+      it 'turns the password on when the box is ticked' do
+        patch "/admin/documents/#{document.id}", params: {
+          document: fields.merge(use_content_password: '0', content_password: 'example1')
+        }
+        expect(document.reload).to have_attributes(use_content_password: true, content_password: 'example1')
+      end
+
+      it 'turns the password off when the box is unticked' do
+        document.update!(use_content_password: true, content_password: 'example1')
+        patch "/admin/documents/#{document.id}", params: {
+          document: fields.merge(use_content_password: '1', content_password: '')
+        }
+        expect(document.reload.use_content_password).to be false
+      end
+
+      it 'keeps a document behind its password when the list buttons unpublish and publish it' do
+        document.update!(use_content_password: true, content_password: 'example1')
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'true' } }
+        expect(document.reload).to have_attributes(
+          published: true, use_content_password: true, content_password: 'example1'
+        )
+      end
+    end
+
     it 'records who marked a document reviewed' do
-      pending('fails on main, see #98')
       # Only an Editor who is also an admin sees the box.
       editor.update!(is_admin: true)
       patch "/admin/documents/#{document.id}", params: { document: fields.merge(reviewed: '1') }
       expect(document.reload.reviewed).to be true
       expect(document.document_reviews.map(&:user)).to eq [editor]
+    end
+
+    it 'records who marked a new document reviewed' do
+      editor.update!(is_admin: true)
+      post '/admin/documents', params: { commit: 'Save and return to menu', document: fields.merge(reviewed: '1') }
+      saved = Document.find_by!(title: 'Example New Document')
+      expect(saved.reviewed).to be true
+      expect(saved.document_reviews.map(&:user)).to eq [editor]
+    end
+
+    # The form hides the box from this Editor, who is not an admin.
+    context 'for an Editor who may not review' do
+      it 'does not mark a document reviewed on update' do
+        patch "/admin/documents/#{document.id}", params: { document: fields.merge(reviewed: '1') }
+        expect(document.reload.reviewed).to be false
+        expect(document.document_reviews).to be_empty
+      end
+
+      it 'does not mark a new document reviewed' do
+        post '/admin/documents', params: { commit: 'Save and return to menu', document: fields.merge(reviewed: '1') }
+        saved = Document.find_by!(title: 'Example New Document')
+        expect(saved.reviewed).to be false
+        expect(saved.document_reviews).to be_empty
+      end
+
+      # Their edit sends the document back for review. Past reviews stay.
+      it 'clears the reviewed flag of a document it edits and keeps its reviews' do
+        document.update!(reviewed: true, reviewing_user: editor)
+        patch "/admin/documents/#{document.id}", params: { document: fields }
+        expect(document.reload.reviewed).to be false
+        expect(document.document_reviews.map(&:user)).to eq [editor]
+      end
     end
 
     it 'deletes a document' do

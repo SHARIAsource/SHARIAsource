@@ -36,8 +36,13 @@ class Admin::DocumentsController < AdminController
     document_params[:translator_ids] = create_new_attributes document_params[:translator_ids], Translator if document_params[:translator_ids].present?
 
     @document = current_user.uploaded_documents.build document_params
+    # Recorded as the reviewer if the form marks the document reviewed.
+    @document.reviewing_user = current_user
+    # Claims the files that the form's upload box sent with the form's token.
+    @document.attached_file_token = params[:authenticity_token]
 
-    @document.build_body
+    # The edit form shows a content box only for a document with a body.
+    @document.build_body unless @document.body
 
     if @document.save
       @document.index!
@@ -68,7 +73,8 @@ class Admin::DocumentsController < AdminController
     # This forces any edit by a non-reviewer to set reviewed to false
     update_params[:reviewed] ||= '0'
 
-    @document.reviewing_user = current_user if update_params[:reviewed] == '1'
+    # Recorded as the reviewer if the form marks the document reviewed.
+    @document.reviewing_user = current_user
 
     prev_state = @document.published
     if @document.update update_params
@@ -126,9 +132,6 @@ class Admin::DocumentsController < AdminController
                  :alternate_authors, :featured_position, :reference_type_id,
                  :permission_giver, :document_style, :summary, :citation,
                  :alternate_editors, :alternate_translators, :alternate_years,
-                 :reviewed,
-                 :use_content_password,
-                 :content_password,
                  :document_show_page,
                  region_ids: [], theme_ids: [], topic_ids: [], tag_ids: [],
                  referenced_document_ids: [], era_ids: [], author_ids: [],
@@ -143,13 +146,23 @@ class Admin::DocumentsController < AdminController
     unless current_user.requires_approval?
       whitelist << :published
     end
+    # The form shows the reviewed box only to these users.
+    if current_user.can_review?
+      whitelist << :reviewed
+    end
     if current_user.is_password_protector?
       whitelist += [:use_content_password, :content_password]
-    end
 
-    # This overcomes the duplicated :use_content_password checkbox data caused by
-    # the funky partials and show()|hide() trickery used in the UI
-    params[:document][:use_content_password] = params[:document][:content_password].present?
+      # The edit form has a copy of the password box for each document
+      # style. Both copies are sent, and the last one wins even when the
+      # Editor clicked the other. Ticking or unticking either copy sets
+      # the one hidden content_password field, so that field decides. The
+      # Publish and Unpublish buttons send no content_password and leave
+      # the switch alone.
+      if params[:document].key?(:content_password)
+        params[:document][:use_content_password] = params[:document][:content_password].present?
+      end
+    end
 
     params.require(:document).permit(*whitelist)
   end

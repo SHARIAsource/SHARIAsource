@@ -211,7 +211,7 @@ class Document < ActiveRecord::Base
   end
 
   def log_review
-    if changes['reviewed'] == [false, true]
+    if saved_changes['reviewed'] == [false, true]
       raise 'Cannot mark document as reviewed without a reviewing_user' unless reviewing_user
       self.document_reviews << DocumentReview.new(user: reviewing_user)
     end

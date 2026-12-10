@@ -1,6 +1,8 @@
 class AttachedFile < ActiveRecord::Base
   belongs_to :user
-  belongs_to :attachable, polymorphic: true, autosave: true
+  # A file uploaded on the form of a record not yet saved has only a
+  # token; token_or_attachable states the rule.
+  belongs_to :attachable, polymorphic: true, autosave: true, optional: true
 
   validates :user, presence: true
   validates :file, presence: true
