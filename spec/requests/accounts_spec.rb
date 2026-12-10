@@ -1,7 +1,7 @@
 require 'rails_helper'
 
-# Signing in and out, signing up and resetting a password, each sent as
-# the form on its page sends it.
+# Signing in and out, editing one's own account and resetting a password,
+# each sent as the form on its page sends it.
 RSpec.describe 'Accounts', type: :request do
   include_context 'fake dataset'
 
@@ -39,14 +39,40 @@ RSpec.describe 'Accounts', type: :request do
     expect_signed_in false
   end
 
-  it 'signs up a new account' do
-    pending('fails on main, see #124')
-    post '/users', params: {
-      user: { email: 'new-reader@example.org', first_name: 'Example', last_name: 'Reader',
-              password: 'newpassword', password_confirmation: 'newpassword' }
+  # Staff make accounts in the admin, so there is no sign-up. See #124.
+  describe 'sign-up' do
+    # Rails answers 404 for a path with no route, or with no controller
+    # behind it as /users/:id has; the specs raise it instead.
+    it 'has no page and refuses the form the page used to send' do
+      expect { get '/users/signup' }.to raise_error(ActionController::RoutingError)
+      expect {
+        post '/users', params: {
+          user: { email: 'new-reader@example.org', first_name: 'Example', last_name: 'Reader',
+                  password: 'newpassword', password_confirmation: 'newpassword' }
+        }
+      }.to raise_error(ActionController::RoutingError)
+      expect(User.find_by(email: 'new-reader@example.org')).to be_nil
+    end
+
+    it 'has no link on the login page' do
+      get '/users/login'
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to match(%r{/users/signup|sign ?up}i)
+    end
+  end
+
+  it 'lets a signed-in user change their own password but not delete their account' do
+    sign_in editor
+    put '/users', params: {
+      user: { email: 'editor@example.org', password: 'newpassword', password_confirmation: 'newpassword',
+              current_password: 'testpassword', accepted_terms: '1' }
     }
     expect(response).to redirect_to('/')
-    expect(User.find_by!(email: 'new-reader@example.org')).to have_attributes(first_name: 'Example', last_name: 'Reader')
+    expect(editor.reload.valid_password?('newpassword')).to be true
+    expect_signed_in true
+
+    expect { delete '/users' }.to raise_error(ActionController::RoutingError)
+    expect(User.exists?(editor.id)).to be true
   end
 
   it 'resets a password from the link in the mail' do

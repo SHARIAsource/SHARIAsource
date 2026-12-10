@@ -209,7 +209,6 @@ RSpec.describe 'Public pages', type: :request do
 
     {
       '/users/login' => ['Login | SHARIAsource Admin', 'Sign in'],
-      '/users/signup' => ['Signup | SHARIAsource Admin', 'Sign up'],
       '/users/password/new' => ['Forgot Password | SHARIAsource', 'Forgot your password?'],
       '/users/password/edit?reset_password_token=invented' => ['Reset Password | SHARIAsource', 'Change your password']
     }.each do |path, (title, content)|

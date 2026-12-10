@@ -2,9 +2,15 @@ Rails.application.routes.draw do
   # For details on the DSL available within this file, see http://guides.rubyonrails.org/routing.html
   require 'sidekiq/web'
 
-  devise_for :users,
-    controllers: { registrations: 'registrations', sessions: 'sessions' },
-    path_names: { sign_in: 'login', sign_up: 'signup', sign_out: 'logout' }
+  # Staff make accounts in the admin, so there is no sign-up and no
+  # account deletion. A signed-in user can still edit their own account.
+  devise_for :users, skip: :registrations,
+    controllers: { sessions: 'sessions' },
+    path_names: { sign_in: 'login', sign_out: 'logout' }
+  devise_scope :user do
+    get '/users/edit', to: 'registrations#edit', as: :edit_user_registration
+    match '/users', to: 'registrations#update', via: [:patch, :put], as: :user_registration
+  end
 
   root 'home#index'
   # CloudFront's default root object turns / into /index.html.
