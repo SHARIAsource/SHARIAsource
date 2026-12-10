@@ -3,8 +3,7 @@
 # with the reason it cannot be fixed yet.
 #
 # None of these has a fix on Ruby 2.7 with Rails 6.1. The fix needs a
-# newer Ruby or Rails, the upgrade in #96, or a change to the app, as
-# noted.
+# newer Ruby or Rails, the upgrade in #96.
 #
 # Each entry is the advisory's CVE id, or its GHSA or OSVDB id when it
 # has no CVE, followed by the gem and the advisory's title. The list
@@ -52,11 +51,6 @@ ignore:
   # needs Ruby 3.0. See #96.
   - GHSA-jm85-wxjw-3vv5 # image_processing: Code execution through image_processing operation dispatch
   - GHSA-v99p-m5vm-fqqc # image_processing: Command execution through MiniMagick option names
-
-  # jquery-ui-rails: fixed in 8.0, which runs on Ruby 2.7 but drops
-  # jQuery UI's buttonset(). The vendored plupload widget calls it, so
-  # the gem stays at 7.0 until that widget is changed. See #132.
-  - CVE-2022-31160 # jquery-ui-rails: jQuery UI vulnerable to XSS when refreshing a checkboxradio with an HTML-like initial text label
 
   # loofah: one is fixed in 2.25.2 and three in 2.25.3, which needs
   # Ruby 3.2. 2.25.2 runs on Ruby 2.7 but brings two advisories of its
