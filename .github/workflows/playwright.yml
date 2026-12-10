@@ -179,11 +179,15 @@ jobs:
     # workers, so their connections hold prepared statements, as they do
     # in production: dropping such a connection once sent DEALLOCATE and
     # waited on the database again. Four requests at once reach both
-    # workers. The database is unpaused before the codes are checked, so
-    # the stack is healthy again for the next step.
+    # workers, and each must succeed: a bare wait would hide a failed
+    # warm-up and leave the workers cold. The database is unpaused before
+    # the codes are checked, so the stack is healthy again for the next
+    # step.
     - name: Check that /healthz answers 503 while the database is frozen
       run: |
-        for i in 1 2 3 4; do curl -fsS -o /dev/null http://localhost:8080/ & done; wait
+        pids=""
+        for i in 1 2 3 4; do curl -fsS -o /dev/null http://localhost:8080/ & pids="$pids $!"; done
+        for pid in $pids; do wait "$pid"; done
         docker compose pause db
         codes=$(for i in 1 2 3 4; do curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 http://localhost:8080/healthz & done; wait)
         docker compose unpause db
