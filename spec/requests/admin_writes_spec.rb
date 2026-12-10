@@ -441,6 +441,15 @@ RSpec.describe 'Admin writes', type: :request do
       end
     end
 
+    # The sender chooses which fields to send, so only a request with
+    # nothing but the buttons' fields counts as one of the buttons.
+    it 'sends a document back for review when an Editor who may not review changes its title and nothing else' do
+      editor.update!(is_admin: false)
+      document.update!(reviewed: true, reviewing_user: editor)
+      patch "/admin/documents/#{document.id}", params: { document: { title: 'Example New Title' } }
+      expect(document.reload).to have_attributes(title: 'Example New Title', reviewed: false)
+    end
+
     it 'keeps a document behind its password when a list button unpublishes it' do
       document.update!(use_content_password: true, content_password: 'example1')
       patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
