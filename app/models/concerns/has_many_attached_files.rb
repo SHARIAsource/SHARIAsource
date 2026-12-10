@@ -19,14 +19,8 @@ module HasManyAttachedFiles
 
   included do
     has_many :attached_files, as: :attachable
-    attr_accessor :attached_file_token
-    after_create :save_attached_files_with_token, if: :attached_file_token
 
     HasManyAttachedFiles.register_attachable(self.name)
-
-    def save_attached_files_with_token
-      self.attached_files << AttachedFile.where(token: attached_file_token)
-    end
   end
 
 end

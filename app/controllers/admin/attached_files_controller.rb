@@ -6,7 +6,7 @@ class Admin::AttachedFilesController < AdminController
 
   def create
     file_params = {
-      token: params[:token],
+      token: upload_token,
       file: params[:file],
       user: current_user,
     }
@@ -28,12 +28,18 @@ class Admin::AttachedFilesController < AdminController
     if id && attachable_type
       @attachable = AttachedFile.find_attachable(id: id, type: attachable_type)
       # TODO: Verify current_user has rights to this @attachable
-    elsif params[:token]
+    elsif upload_token
       @attachable = attachable_type.constantize.new
-      @attachable.attached_files << AttachedFile.where(token: params[:token])
+      # The files the record will claim when it is saved.
+      @attachable.attached_files << AttachedFile.where(token: upload_token, user: current_user)
     else
       raise "Token or type required to find attachable object"
     end
+  end
+
+  # The form's token, if it has the shape the forms make.
+  def upload_token
+    AttachedFile.token_from(params[:token])
   end
 
   def permitted_params

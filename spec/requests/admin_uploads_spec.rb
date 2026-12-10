@@ -110,9 +110,32 @@ RSpec.describe 'Admin uploads', type: :request do
   end
 
   # The upload widget on the page, collaborator, account and document
-  # forms posts each file with the form's CSRF token. A record that is not
-  # saved yet claims the files with that token when it is saved.
+  # forms posts each file with the page's CSRF token and the form's
+  # attached_file_token. A record that is not saved yet claims the files
+  # with that token when it is saved.
   describe 'an attached file' do
+    # Posts a file as the widget on a new record's form does.
+    def attach(type, token)
+      post "/admin/attached_files?type=#{type}", params: {
+        authenticity_token: 'example-csrf-token', token: token, name: 'tiny.png', file: upload(image, 'image/png')
+      }
+      expect(response).to have_http_status(:ok)
+    end
+
+    # The token in the form's hidden field. The document form has two
+    # upload boxes, which share it.
+    def form_token
+      tokens = Nokogiri::HTML(response.body).css('input[name=attached_file_token]').map { |input| input['value'] }
+      expect(tokens.uniq.size).to eq 1
+      tokens.first
+    end
+
+    def expect_attached(record)
+      attached = record.attached_files.to_a
+      expect(attached.size).to eq 1
+      expect(stored(attached.first.file)).to eq File.binread(image)
+    end
+
     it 'is attached to a saved record' do
       page = Misc.find_by!(slug: 'about')
       post "/admin/attached_files?id=#{page.id}&type=Misc", params: {
@@ -124,35 +147,91 @@ RSpec.describe 'Admin uploads', type: :request do
       expect(response.body).to include(attached.file.url)
     end
 
-    it 'is claimed by a new record when it is saved' do
-      post '/admin/attached_files?type=Misc', params: {
-        authenticity_token: 'example-token', token: 'example-token', name: 'tiny.png', file: upload(image, 'image/png')
-      }
-      expect(response).to have_http_status(:ok)
-      post '/admin/miscs', params: {
-        authenticity_token: 'example-token', misc: { title: 'Example Page', slug: 'example-page', body: '' }
-      }
-      attached = Misc.find_by!(slug: 'example-page').attached_files.to_a
-      expect(attached.size).to eq 1
-      expect(stored(attached.first.file)).to eq File.binread(image)
+    # Each form with the upload box on its new page: its path, the fields
+    # it sends, a change that makes the save fail, and the saved record.
+    # See #141.
+    {
+      'page' => ['/admin/miscs', Misc, -> { { title: 'Example Page', slug: 'example-page', body: '' } },
+                 { slug: 'media-page' }, -> { Misc.find_by!(slug: 'example-page') }],
+      'collaborator' => ['/admin/collaborators', Collaborator,
+                         -> { { name: 'Example Library 4', url: '', featured_library_position: '', description: '' } },
+                         { name: '' }, -> { Collaborator.find_by!(name: 'Example Library 4') }],
+      'account' => ['/admin/users', User, lambda {
+        { email: 'new-account@example.org', first_name: 'Example', last_name: 'Newcomer', author_id: '',
+          collaborator_id: Collaborator.first.id.to_s, parent_id: editor.id.to_s, role_id: editor.role_id.to_s,
+          avatar_cache: '', about: '' }
+      }, { last_name: '' }, -> { User.find_by!(email: 'new-account@example.org') }],
+      'document' => ['/admin/documents', Document, lambda {
+        { title: 'Example Document', document_style: 'noscan', document_type_id: DocumentType.first.id.to_s,
+          language_id: Language.first.id.to_s, reference_type_id: ReferenceType.first.id.to_s,
+          contributor_ids: [editor.id.to_s], content_password: '', body_attributes: { text: '' } }
+      }, { title: '' }, -> { Document.find_by!(title: 'Example Document') }]
+    }.each do |name, (path, model, fields, failing, saved)|
+      context "on the new #{name} form" do
+        let(:key) { model.model_name.param_key }
+        # Inside the example, where the seeded records exist.
+        let(:sent) { instance_exec(&fields) }
+
+        it "is claimed by the #{name} when it is saved" do
+          get "#{path}/new"
+          token = form_token
+          attach model.name, token
+          post path, params: { key => sent, attached_file_token: token }
+          expect(response).to have_http_status(:redirect)
+          expect_attached saved.call
+        end
+
+        it "is claimed by the #{name} when the form is saved again after a save that fails" do
+          get "#{path}/new"
+          token = form_token
+          attach model.name, token
+          post path, params: { key => sent.merge(failing), attached_file_token: token }
+          expect(response).to have_http_status(:ok)
+          # The form shown again keeps the token and lists the file.
+          expect(form_token).to eq token
+          expect(response.body).to include(AttachedFile.find_by!(token: token).file.url)
+          post path, params: { key => sent, attached_file_token: form_token }
+          expect(response).to have_http_status(:redirect)
+          expect_attached saved.call
+        end
+      end
     end
 
-    it 'is claimed by a new document when it is saved' do
-      post '/admin/attached_files?type=Document', params: {
-        authenticity_token: 'example-token', token: 'example-token', name: 'tiny.png', file: upload(image, 'image/png')
+    it "is claimed only by its uploader, even when another user sends its token" do
+      other = create(:user, is_editor: true, accepted_terms: true)
+      sign_in other
+      attach 'Misc', 'example-token'
+      sign_in editor
+      attach 'Misc', 'example-token'
+      # The form's file list shows the editor's file alone.
+      expect(Nokogiri::HTML(response.body).css('.attached_files img').size).to eq 1
+      post '/admin/miscs', params: {
+        misc: { title: 'Example Page', slug: 'example-page', body: '' }, attached_file_token: 'example-token'
       }
-      expect(response).to have_http_status(:ok)
-      post '/admin/documents', params: {
-        authenticity_token: 'example-token',
-        document: {
-          title: 'Example Document', document_style: 'noscan', document_type_id: DocumentType.first.id.to_s,
-          language_id: Language.first.id.to_s, reference_type_id: ReferenceType.first.id.to_s,
-          contributor_ids: [editor.id.to_s], content_password: '', body_attributes: { text: '' }
+      expect(Misc.find_by!(slug: 'example-page').attached_files.map(&:user)).to eq [editor]
+      expect(AttachedFile.where(token: 'example-token').map(&:user)).to eq [other]
+    end
+
+    # The form shown again puts the token it was sent into its page, so it
+    # keeps only a token of the shape it makes, and makes a new one for
+    # anything else.
+    it 'gives the form shown again a new token when the token sent has another shape' do
+      [%(x' "</script>\nexample-hostile), %w[example-hostile example-token], { a: 'example-hostile' }].each do |sent|
+        post '/admin/miscs', params: {
+          misc: { title: 'Example Page', slug: 'media-page', body: '' }, attached_file_token: sent
         }
+        expect(response).to have_http_status(:ok)
+        expect(form_token).to match(/\A[\w-]{32}\z/)
+        expect(response.body).not_to include('example-hostile')
+      end
+    end
+
+    it 'claims nothing with a token that is not a string' do
+      attach 'Misc', 'example-token'
+      post '/admin/miscs', params: {
+        misc: { title: 'Example Page', slug: 'example-page', body: '' }, attached_file_token: %w[example-token]
       }
-      attached = Document.find_by!(title: 'Example Document').attached_files.to_a
-      expect(attached.size).to eq 1
-      expect(stored(attached.first.file)).to eq File.binread(image)
+      expect(Misc.find_by!(slug: 'example-page').attached_files).to be_empty
     end
   end
 end

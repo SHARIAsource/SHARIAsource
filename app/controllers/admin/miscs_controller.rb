@@ -14,7 +14,8 @@ class Admin::MiscsController < AdminController
   end
 
   def create
-    @misc = Misc.new permitted_params.merge(attached_file_token: params[:authenticity_token])
+    @misc = Misc.new permitted_params
+    @misc.attached_files = uploaded_attached_files
     logger.ap @misc
 
     if @misc.save

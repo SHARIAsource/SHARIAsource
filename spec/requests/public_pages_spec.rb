@@ -106,6 +106,17 @@ RSpec.describe 'Public pages', type: :request do
         expect_page 'Example Library 1 | SHARIAsource', '<h3>Contributors</h3>'
       end
 
+      # See #102: an account with no value for disabled was left off.
+      it "lists a collaborator's accounts on its page, but not a disabled one" do
+        library = Collaborator.find_by!(name: 'Example Library 1')
+        contributor = User.find_by!(email: 'contributor@example.org')
+        expect(contributor.disabled).to be_nil
+        create(:user, first_name: 'Example', last_name: 'Disabled', collaborator: library, disabled: true)
+        get "/collaborators/#{library.id}"
+        expect_page 'Example Library 1 | SHARIAsource', %(<a href="/contributors/#{contributor.id}">Example Contributor</a>)
+        expect(response.body).not_to include('Example Disabled')
+      end
+
       # See #84: one collaborator without an image made the list answer 500.
       it 'renders the collaborators page when a collaborator has no image' do
         expect(Collaborator.find_by!(name: 'Example Library 1').image).to be_blank

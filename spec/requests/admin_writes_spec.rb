@@ -74,9 +74,7 @@ RSpec.describe 'Admin writes', type: :request do
     let(:fields) { { title: 'Example Page', slug: 'example-page', body: '<p>Invented text.</p>' } }
 
     it 'creates a page' do
-      # The form posts its CSRF token, which the controller keeps to claim
-      # files attached before the page was saved.
-      post '/admin/miscs', params: { misc: fields, authenticity_token: 'example-token' }
+      post '/admin/miscs', params: { misc: fields }
       expect(response).to redirect_to('/admin/miscs')
       expect(Misc.find_by!(slug: 'example-page')).to have_attributes(fields)
     end
@@ -307,6 +305,27 @@ RSpec.describe 'Admin writes', type: :request do
       expect(mail.body.to_s).to include('reset_password_token=')
     end
 
+    # The button sends no author. See #144.
+    it 'keeps the author linked when the button on the list resets the password' do
+      author.update!(user: contributor)
+      patch "/admin/users/#{contributor.id}", params: { user: { force_password_reset: 'true' } }
+      expect(response).to redirect_to('/admin/users')
+      expect(author.reload.user).to eq contributor
+    end
+
+    it 'unlinks the author when the form is saved with the Author box cleared' do
+      author.update!(user: contributor)
+      patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'contributor@example.org') }
+      expect(response).to redirect_to('/admin/users')
+      expect(author.reload.user).to be_nil
+    end
+
+    it 'creates an account linked to the author chosen on the form' do
+      post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s) }
+      expect(response).to redirect_to('/admin/users')
+      expect(author.reload.user).to eq User.find_by!(email: 'new-account@example.org')
+    end
+
     it 'deletes an account' do
       account = create(:user, parent: editor)
       delete "/admin/users/#{account.id}"
@@ -404,6 +423,31 @@ RSpec.describe 'Admin writes', type: :request do
       expect(response).to redirect_to('/admin/documents/unpublished')
       expect(document.reload.published).to be true
       expect(document.published_at).to be_within(1.minute).of(Time.current)
+    end
+
+    # Publishing changes no content, so the buttons leave the review mark
+    # alone, whoever clicks them. See #140.
+    { 'a reviewer' => true, 'an Editor who may not review' => false }.each do |who, admin|
+      it "keeps a document reviewed when #{who} unpublishes and publishes it from a button" do
+        editor.update!(is_admin: admin)
+        document.update!(reviewed: true, reviewing_user: editor)
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'true' } }
+        # The Publish button on the page of a document that references it.
+        patch "/admin/documents/#{document.id}", params: { document: { published: 'false' } }
+        patch "/admin/documents/#{document.id}", params: { document: { document_show_page: 'true', published: 'true' } }
+        expect(document.reload).to have_attributes(published: true, reviewed: true)
+        expect(document.document_reviews.map(&:user)).to eq [editor]
+      end
+    end
+
+    # The sender chooses which fields to send, so only a request with
+    # nothing but the buttons' fields counts as one of the buttons.
+    it 'sends a document back for review when an Editor who may not review changes its title and nothing else' do
+      editor.update!(is_admin: false)
+      document.update!(reviewed: true, reviewing_user: editor)
+      patch "/admin/documents/#{document.id}", params: { document: { title: 'Example New Title' } }
+      expect(document.reload).to have_attributes(title: 'Example New Title', reviewed: false)
     end
 
     it 'keeps a document behind its password when a list button unpublishes it' do
