@@ -33,7 +33,9 @@ class User < ActiveRecord::Base
   mount_uploader :avatar, ImageUploader
   default_scope { order('last_name_without_articles') }
   scope :editors, -> { where(is_editor: true) }
-  scope :enabled, -> { where(disabled: false) }
+  # disabled has no default, and an account with no value signs in, so it
+  # counts as enabled. where.not(disabled: true) would leave it out.
+  scope :enabled, -> { where(disabled: [false, nil]) }
 
   def can_edit?(object)
     if object.is_a? Document
@@ -102,10 +104,6 @@ class User < ActiveRecord::Base
 
   def self.editors
     where(is_editor: true)
-  end
-
-  def self.enabled
-    where(disabled: false)
   end
 
   def role_title

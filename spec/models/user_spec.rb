@@ -66,6 +66,18 @@ describe User do
     end
   end
 
+  # The disabled column has no default, so an account may have no value.
+  # It signs in, so it counts as enabled. See #102.
+  describe '.enabled' do
+    it 'has an account with no value for disabled and leaves out a disabled one' do
+      blank = create(:user, disabled: nil)
+      enabled = create(:user, disabled: false)
+      disabled = create(:user, disabled: true)
+      expect(User.enabled).to include(blank, enabled)
+      expect(User.enabled).not_to include(disabled)
+    end
+  end
+
   describe 'name' do
     it 'combines first and last name' do
       user = build :user, first_name: 'John', last_name: 'Doe'
