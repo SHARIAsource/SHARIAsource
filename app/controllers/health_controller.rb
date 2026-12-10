@@ -1,9 +1,26 @@
 # The ALB's health check target. Plain ActionController::Base so nothing in
 # ApplicationController (sessions, impressions) runs for it.
 class HealthController < ActionController::Base
+  # Seconds to wait for the database. A database that stops answering on an
+  # open connection, as a frozen host does, is not limited by connect_timeout,
+  # and without this the check waits until unicorn kills the worker (see #152).
+  TIMEOUT = 3
+
   def show
-    ActiveRecord::Base.connection.select_value('SELECT 1')
+    Timeout.timeout(TIMEOUT) { ActiveRecord::Base.connection.select_value('SELECT 1') }
     render plain: 'ok'
+  rescue Timeout::Error
+    # A query cut short still waits on its connection, so no later request
+    # may use it. The next one opens a new connection. Close the socket
+    # first: while it is open, throw_away! sends DEALLOCATE for each
+    # prepared statement, and that waits on the database again.
+    ActiveRecord::Base.connection_pool.connections.each do |connection|
+      next unless connection.owner == Thread.current
+
+      connection.raw_connection.close
+      connection.throw_away!
+    end
+    render plain: 'database unavailable', status: :service_unavailable
   rescue ActiveRecord::ActiveRecordError, PG::Error
     render plain: 'database unavailable', status: :service_unavailable
   end

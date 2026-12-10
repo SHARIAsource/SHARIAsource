@@ -95,6 +95,24 @@ test('the document edit form starts its editors and multi-selects', async ({ pag
   await expectMultiSelects(page);
 });
 
+// see #150: TinyMCE 6 renamed the format and style drop-downs and left
+// them out of the toolbar without a message.
+test('the document text editor has the format and style drop-downs, and applies Footnote', async ({ page }) => {
+  const id = 'document_body_attributes_text';
+  await openEditForm(page, '/admin/documents/unpublished', 'Example Unpublished 01');
+  await expectEditor(page, id);
+  const toolbar = page.locator(`#${id} + .tox-tinymce .tox-toolbar-overlord`);
+  // Each drop-down's label ends with the format of the selected text.
+  await expect(toolbar.getByRole('button', { name: /^Block / })).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: /^Format / })).toBeVisible();
+
+  await page.frameLocator(`#${id} + .tox-tinymce iframe`).locator('p').first().click();
+  await toolbar.getByRole('button', { name: /^Format / }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Footnote' }).click();
+  await expect.poll(() => page.evaluate((id) => (window as any).tinymce.get(id).getContent(), id))
+    .toBe('<p class="ss-footnote">Example text.</p>');
+});
+
 // see #87: with a page in the address or not, a script error on the page
 // tabs once stopped every editor and multi-select on the form.
 for (const fragment of ['', '#page2']) {
