@@ -254,7 +254,7 @@ class Document < ActiveRecord::Base
   end
 
   def authenticate_content_password(password)
-    password == content_password
+    password.present? && password == content_password
   end
 
   def pdf_pages

@@ -1,5 +1,5 @@
 / TODO: render this for secured documents when correct password supplied
-- if !document.pdf.file.nil?
+- if !document.pdf.file.nil? && !document.use_content_password?
   .download-doc
     = link_to "Download This Document", document_download_path(document), target: '_blank'
 
