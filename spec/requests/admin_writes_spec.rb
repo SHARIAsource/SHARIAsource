@@ -524,6 +524,19 @@ RSpec.describe 'Admin writes', type: :request do
       expect(author.reload.user).to be_nil
     end
 
+    # See #192: the save cleared the link and then wrote nothing, because
+    # the author it held already had the link. Every second save undid it.
+    it 'keeps the author linked each time the form is saved with the author the account has' do
+      author.update!(user: contributor)
+      2.times do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq contributor
+      end
+    end
+
     it 'creates an account linked to the author chosen on the form' do
       post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s) }
       expect(response).to redirect_to('/admin/users')
@@ -597,6 +610,15 @@ RSpec.describe 'Admin writes', type: :request do
         expect(error_shown).to eq [refusal]
         expect(User.exists?(email: 'new-account@example.org')).to be false
         expect(Nokogiri::HTML(response.body).at_css('#user_email')['value']).to eq 'new-account@example.org'
+      end
+
+      it 'saves an account again with the author it already has' do
+        author.update!(user: contributor)
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq contributor
       end
 
       it 'moves the author of an account under the Editor' do

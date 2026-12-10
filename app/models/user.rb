@@ -53,7 +53,9 @@ class User < ActiveRecord::Base
   # True once saved, also when there is no author to link: the accounts
   # controller takes a false result as a failed save.
   def update_author(author)
-    Author.where(user_id: self.id).update_all(user_id: nil)
+    # The author to link is left out. If it already has this user,
+    # update_attribute sees no change and writes nothing (see #192).
+    Author.where(user_id: self.id).where.not(id: author).update_all(user_id: nil)
     author.nil? || author.update_attribute(:user_id, self.id)
   end
 
