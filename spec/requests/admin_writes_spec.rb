@@ -307,6 +307,27 @@ RSpec.describe 'Admin writes', type: :request do
       expect(mail.body.to_s).to include('reset_password_token=')
     end
 
+    # The button sends no author. See #144.
+    it 'keeps the author linked when the button on the list resets the password' do
+      author.update!(user: contributor)
+      patch "/admin/users/#{contributor.id}", params: { user: { force_password_reset: 'true' } }
+      expect(response).to redirect_to('/admin/users')
+      expect(author.reload.user).to eq contributor
+    end
+
+    it 'unlinks the author when the form is saved with the Author box cleared' do
+      author.update!(user: contributor)
+      patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'contributor@example.org') }
+      expect(response).to redirect_to('/admin/users')
+      expect(author.reload.user).to be_nil
+    end
+
+    it 'creates an account linked to the author chosen on the form' do
+      post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s) }
+      expect(response).to redirect_to('/admin/users')
+      expect(author.reload.user).to eq User.find_by!(email: 'new-account@example.org')
+    end
+
     it 'deletes an account' do
       account = create(:user, parent: editor)
       delete "/admin/users/#{account.id}"

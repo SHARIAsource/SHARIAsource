@@ -23,6 +23,7 @@ class Admin::UsersController < AdminController
     @user = User.new permitted_params
     @user.password = @user.password_confirmation = random_pass
     if @user.save
+      @user.update_author(@author)
       flash[:notice] = 'Account created successfully'
       @user.send_reset_password_instructions
       redirect_to admin_users_path
@@ -36,7 +37,10 @@ class Admin::UsersController < AdminController
     if params[:user][:force_password_reset]
       @user.send_reset_password_instructions
     end
-    if @user.update(permitted_params) && @user.update_author(@author)
+    # Only the form sends the Author box, and saving it blank unlinks the
+    # author. The Reset Password button sends no author.
+    author_sent = params[:user].key?(:author_id)
+    if @user.update(permitted_params) && (!author_sent || @user.update_author(@author))
       flash[:notice] = 'Account updated successfully'
       redirect_to admin_users_path
     else
