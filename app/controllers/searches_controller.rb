@@ -30,11 +30,13 @@ class SearchesController < ApplicationController
         query.order_by(order_field(@filters.sort),
                        order_direction(@filters.sort))
       end
+      # date_to is the day after the To date (see parse_dates), so less_than
+      # keeps a document dated any time on the To date.
       if @filters.date_format == 'ce'
-        query.with(:gregorian_date).greater_than(date_from) if date_from
+        query.with(:gregorian_date).greater_than_or_equal_to(date_from) if date_from
         query.with(:gregorian_date).less_than(date_to) if date_to
       elsif @filters.date_format == 'ah'
-        query.with(:lunar_hijri_date).greater_than(date_from) if date_from
+        query.with(:lunar_hijri_date).greater_than_or_equal_to(date_from) if date_from
         query.with(:lunar_hijri_date).less_than(date_to) if date_to
       end
       query.paginate page: @filters.page, per_page: 20
