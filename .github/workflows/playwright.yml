@@ -138,7 +138,7 @@ jobs:
     # Redis database, so the worker leaves them alone.
     - name: Run the search specs against the Solr image
       run: |
-        docker compose exec -T solr solr create_core -c test -d /opt/solr/server/solr/configsets/sunspot
+        docker compose exec -T solr solr create -c test -d /opt/solr/server/solr/configsets/sunspot
         cp config/database.example.yml config/database.yml
         cp config/secrets.example.yml config/secrets.yml
         docker run --rm --network "container:$(docker compose ps -q web)" -v "$PWD:/app" \
