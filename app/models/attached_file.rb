@@ -11,6 +11,16 @@ class AttachedFile < ActiveRecord::Base
 
   mount_uploader :file, AttachedFileUploader
 
+  # The shape of the tokens the admin forms make with
+  # SecureRandom.urlsafe_base64.
+  TOKEN_FORMAT = /\A[A-Za-z0-9_-]{1,64}\z/
+
+  # A token sent in a request, or nil unless it is a string of that shape.
+  # A list would match several tokens, and a hash cannot be cast.
+  def self.token_from(value)
+    value if value.is_a?(String) && TOKEN_FORMAT.match?(value)
+  end
+
   def self.registered_attachable?(class_name)
     HasManyAttachedFiles.registered_attachable?(class_name)
   end

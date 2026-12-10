@@ -155,6 +155,35 @@ test('a file attached on the new misc page form stays with the saved page', asyn
   await expect(page.locator('.file-list img[alt="tiny.png"]')).toHaveCount(1);
 });
 
+// A save that fails keeps the form's files: the form shown again keeps
+// their token and lists them, and the corrected save claims them. See
+// #141.
+test('a file attached on the new misc page form stays after a save that fails', async ({ page }) => {
+  const title = `Example Page Saved Twice ${test.info().project.name} ${Date.now()}`;
+  const slug = title.toLowerCase().replace(/ /g, '-');
+  await page.goto('/admin/miscs/new');
+  await expectUploader(page);
+  const uploaded = page.waitForResponse((response) => response.url().includes('/admin/attached_files'));
+  await page.locator('.attached-files-outer input[type=file]').setInputFiles('spec/fixtures/files/tiny.png');
+  expect((await uploaded).status()).toBe(200);
+  await expect(page.locator('.file-list img[alt="tiny.png"]')).toHaveCount(1);
+
+  // The CDN reserves paths that start with "media", so this save fails.
+  await page.locator('#misc_title').fill(title);
+  await page.locator('#misc_slug').fill(`media-${slug}`);
+  await page.locator('input[type=submit]').click();
+  await expect(page.locator('.alert-box.alert')).toContainText('cannot start with');
+  await expectUploader(page);
+  await expect(page.locator('.file-list img[alt="tiny.png"]')).toHaveCount(1);
+
+  await page.locator('#misc_slug').fill(slug);
+  await page.locator('input[type=submit]').click();
+  // Wait for the list to load: leaving it earlier cancels its scripts.
+  await expect(page.locator('.alert-box', { hasText: 'Misc. page created successfully' })).toBeVisible();
+  await openEditForm(page, '/admin/miscs', title);
+  await expect(page.locator('.file-list img[alt="tiny.png"]')).toHaveCount(1);
+});
+
 // The document tables load their rows from the server, which sorts, pages
 // and searches them.
 const titles = (page: Page) => page.locator('#document-datatable tbody tr td:first-child');

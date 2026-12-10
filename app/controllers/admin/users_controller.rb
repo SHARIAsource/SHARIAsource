@@ -22,6 +22,7 @@ class Admin::UsersController < AdminController
     random_pass = SecureRandom.urlsafe_base64(24)
     @user = User.new permitted_params
     @user.password = @user.password_confirmation = random_pass
+    @user.attached_files = uploaded_attached_files
     if @user.save
       @user.update_author(@author)
       flash[:notice] = 'Account created successfully'

@@ -1,4 +1,6 @@
 <% uploader_id = "uploader#{rand(9999)}"%>
+<%# A new record claims the files uploaded with this token when it is saved. %>
+<%= hidden_field_tag :attached_file_token, attached_file_token, id: nil if attachable.new_record? %>
 <div id="<%= uploader_id%>" class="uploader" data-upload-url="<%= admin_attached_files_url(id: attachable.id, type: attachable.class.name) %>">
 </div>
 
@@ -23,7 +25,7 @@ $(document).on('turbolinks:load', function() {
                   {title : "Image files", extensions : "jpg,jpeg,png"}
               ]
           },
-          multipart_params: {authenticity_token: auth_token, token: auth_token},
+          multipart_params: {authenticity_token: auth_token, token: '<%= j attached_file_token %>'},
           autostart: true,
           rename: false,
           sortable: false,
@@ -46,7 +48,7 @@ $(document).on('turbolinks:load', function() {
             });
             uploader.bind("FileUploaded", function(up, file, response) {
               //Note: Updates the file list next to every uploader on the page because
-              //  the attached files are scoped to either the form's auth token (for
+              //  the attached files are scoped to either the form's attached_file_token (for
               //  un-persisted objects) or the object's id and class name (for persisted
               //  objects.)
               $( ".file-list" ).html( response.response );

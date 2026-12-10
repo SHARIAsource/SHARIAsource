@@ -23,4 +23,13 @@ class AdminController < ActionController::Base
   def ensure_admin!
     redirect_to root_path unless current_user.is_admin?
   end
+
+  # The files the current user uploaded on a new record's form. They carry
+  # the token of the form's attached_file_token field until the record is
+  # saved and claims them. Another user's files stay where they are, even
+  # with the same token.
+  def uploaded_attached_files
+    token = AttachedFile.token_from(params[:attached_file_token])
+    token ? AttachedFile.where(token: token, user: current_user) : AttachedFile.none
+  end
 end

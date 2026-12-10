@@ -74,9 +74,7 @@ RSpec.describe 'Admin writes', type: :request do
     let(:fields) { { title: 'Example Page', slug: 'example-page', body: '<p>Invented text.</p>' } }
 
     it 'creates a page' do
-      # The form posts its CSRF token, which the controller keeps to claim
-      # files attached before the page was saved.
-      post '/admin/miscs', params: { misc: fields, authenticity_token: 'example-token' }
+      post '/admin/miscs', params: { misc: fields }
       expect(response).to redirect_to('/admin/miscs')
       expect(Misc.find_by!(slug: 'example-page')).to have_attributes(fields)
     end
