@@ -118,6 +118,16 @@ RSpec.describe 'Search', :solr, type: :request do
       end
     end
 
+    # Each checked box adds an id to its list, and a document needs only one
+    # of them.
+    it 'find the documents of any id when a filter lists several' do
+      document('Letter to the Qadi')
+      expect(titles('/search', q: '', topic: deed.topic_ids + fatwa.topic_ids))
+        .to contain_exactly('Waqf Deed', 'Fatwa on Coinage')
+      expect(titles('/search', q: '', language: [deed.language_id, fatwa.language_id]))
+        .to contain_exactly('Waqf Deed', 'Fatwa on Coinage')
+    end
+
     it 'narrow the results by CE dates, written mm/dd/yyyy' do
       expect(titles('/search', q: '', date_format: 'ce', date_from: '01/01/1900', date_to: '12/31/1999'))
         .to eq ['Fatwa on Coinage']
@@ -196,6 +206,23 @@ RSpec.describe 'Search', :solr, type: :request do
       expect(titles('/search', q: '', sort: 'oldest')).to eq ['Waqf Deed', 'Fatwa on Coinage']
       expect(titles('/search', q: '', sort: 'recent')).to eq ['Fatwa on Coinage', 'Waqf Deed']
       expect(titles('/search', q: '', sort: 'author')).to eq ['Fatwa on Coinage', 'Waqf Deed']
+    end
+
+    # Years before 1000 and before the calendar reform of 1582, beside one
+    # after 1970. The comments give each document's AH date. No AH year is
+    # below 100: Sunspot reads such a year as two digits, so the index
+    # holds 81 as 1981.
+    it 'sort and narrow by date across early and recent years' do
+      document('Early Letter', gregorian_year: 800, gregorian_month: 6, gregorian_day: 15) # 184/05/19
+      document('Old Register', gregorian_year: 1500, gregorian_month: 6, gregorian_day: 15) # 905/11/19
+      document('Recent Ruling', gregorian_year: 2001, gregorian_month: 9, gregorian_day: 9) # 1422/06/22
+      oldest_first = ['Early Letter', 'Old Register', 'Waqf Deed', 'Fatwa on Coinage', 'Recent Ruling']
+      expect(titles('/search', q: '', sort: 'oldest')).to eq oldest_first
+      expect(titles('/search', q: '', sort: 'recent')).to eq oldest_first.reverse
+      expect(titles('/search', q: '', date_format: 'ce', date_from: '01/01/0600', date_to: '12/31/1581'))
+        .to contain_exactly('Early Letter', 'Old Register')
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '0100/01/01', date_to: '0999/12/29'))
+        .to contain_exactly('Early Letter', 'Old Register')
     end
   end
 
