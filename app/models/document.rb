@@ -437,7 +437,7 @@ class Document < ActiveRecord::Base
     query = {document_style: ['scan', 'scannotext']}  #460 page pdf is id: 1121, 4-pager is 1119
     query.merge!(id: single_id) if single_id
 
-    doc_ids = Document.where(query).order("random()").select(:id, :pdf) do |doc|
+    doc_ids = Document.where(query).order("random()").select(:id, :pdf).select do |doc|
       !!doc.pdf.current_path
     end.map(&:id)
 
@@ -449,7 +449,7 @@ class Document < ActiveRecord::Base
 
     doc_ids.each do |doc_id|
       puts "#{Time.now} - Firing id: #{doc_id}"
-      PdfToImagesWorker.new.perform(doc_id, with_text)
+      RegeneratePdfWorker.perform_async(doc_id, with_text)
     end
   end
 
