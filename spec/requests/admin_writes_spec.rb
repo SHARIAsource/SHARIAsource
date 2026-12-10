@@ -326,6 +326,39 @@ RSpec.describe 'Admin writes', type: :request do
       expect(author.reload.user).to eq User.find_by!(email: 'new-account@example.org')
     end
 
+    # The value of the option selected in the Author box, if any.
+    def chosen_author
+      Nokogiri::HTML(response.body).at_css('#user_author_id option[selected]')&.[]('value')
+    end
+
+    # The form shown again after a save that fails keeps the author chosen
+    # on it. See #157.
+    it 'keeps the author chosen on the new account form when the save fails' do
+      post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s, last_name: '') }
+      expect(response).to have_http_status(:ok)
+      expect(chosen_author).to eq author.id.to_s
+    end
+
+    it 'keeps the author chosen on the edit form when the save fails' do
+      author.update!(user: contributor)
+      other = Author.create!(name: 'Example Other Author')
+      get "/admin/users/#{contributor.id}/edit"
+      expect(chosen_author).to eq author.id.to_s
+
+      patch "/admin/users/#{contributor.id}", params: {
+        user: fields.merge(email: 'editor@example.org', author_id: other.id.to_s)
+      }
+      expect(response).to have_http_status(:ok)
+      expect(chosen_author).to eq other.id.to_s
+    end
+
+    it 'keeps the Author box cleared on the edit form when the save fails' do
+      author.update!(user: contributor)
+      patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'editor@example.org') }
+      expect(response).to have_http_status(:ok)
+      expect(chosen_author).to be_nil
+    end
+
     it 'deletes an account' do
       account = create(:user, parent: editor)
       delete "/admin/users/#{account.id}"
