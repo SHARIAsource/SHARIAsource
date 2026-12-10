@@ -129,9 +129,7 @@ RSpec.describe 'Admin writes', type: :request do
       {
         name: 'Example Filter', parent_id: parent.id.to_s, q: 'Example', quick_create_url: '',
         user_id: editor.id.to_s,
-        'date_from(1i)' => '1900', 'date_from(2i)' => '1', 'date_from(3i)' => '1',
-        'date_to(1i)' => '2020', 'date_to(2i)' => '12', 'date_to(3i)' => '31',
-        date_format: 'ce',
+        date_from: '1900-01-01', date_to: '2020-12-31', date_format: 'ce',
         language_id: Language.find_by!(name: 'Arabic').id.to_s, invert_language_id: '1',
         topic_id: Topic.first.id.to_s, invert_topic_id: '0',
         theme_id: '', invert_theme_id: '0', region_id: '', invert_region_id: '0',
@@ -170,6 +168,60 @@ RSpec.describe 'Admin writes', type: :request do
       expect(response).to redirect_to('/admin/named_filters')
       expect(filter.reload.name).to eq 'Example Filter'
       expect_filter filter
+    end
+
+    # See #148. The date inputs take any year, and the format is a choice.
+    it 'saves a range in an early year and shows it again on the edit form' do
+      post '/admin/named_filters', params: { named_filter: fields.merge(date_from: '0750-03-01', date_to: '') }
+      filter = NamedFilter.find_by!(name: 'Example Filter')
+      expect(filter).to have_attributes(date_from: Date.new(750, 3, 1), date_to: nil, date_format: 'ce')
+
+      get "/admin/named_filters/#{filter.id}/edit"
+      form = Nokogiri::HTML(response.body)
+      dates = %w[date_from date_to].map do |name|
+        form.css(%(input[type=date][name="named_filter[#{name}]"])).map { |input| input['value'].to_s }
+      end
+      expect(dates).to eq [['0750-03-01'], ['']]
+      format = form.css('select[name="named_filter[date_format]"] option')
+      expect(format.map { |option| option['value'].to_s }).to eq ['', 'ce', 'ah']
+      expect(format.select { |option| option['selected'] }.map { |option| option['value'] }).to eq ['ce']
+    end
+
+    # The quick-create box takes the address of a search, and reads it as
+    # the search page does.
+    def quick_create(name, query)
+      post '/admin/named_filters',
+           params: { named_filter: { name: name, quick_create_url: "http://www.example.com/search?#{query}" } }
+      expect(response).to redirect_to('/admin/named_filters')
+      NamedFilter.find_by!(name: name)
+    end
+
+    it 'quick-creates a filter from a search with a CE range' do
+      filter = quick_create('Example CE Filter',
+                            'q=waqf&date_format=ce&date_from=06%2F15%2F1950&date_to=12%2F31%2F1999')
+      expect(filter).to have_attributes(q: 'waqf', date_format: 'ce',
+                                        date_from: Date.new(1950, 6, 15), date_to: Date.new(1999, 12, 31))
+
+      # A bound that is not a date is left out, as on the search page.
+      filter = quick_create('Example Half Filter', 'q=&date_format=ce&date_from=13%2F01%2F1950&date_to=12%2F31%2F1999')
+      expect(filter).to have_attributes(date_from: nil, date_to: Date.new(1999, 12, 31))
+    end
+
+    it 'quick-creates a filter from a search with an AH range and a contributor' do
+      contributor = User.find_by!(email: 'contributor@example.org')
+      # The search takes 1440/02/30 as a To date to end the second month.
+      filter = quick_create('Example AH Filter', 'q=&date_format=ah&date_from=1369%2F09%2F01' \
+                                                 "&date_to=1440%2F02%2F30&contributor%5B%5D=#{contributor.id}")
+      expect(filter).to have_attributes(date_format: 'ah', date_from: Date.new(1369, 9, 1),
+                                        date_to: Date.new(1440, 2, 29), user: contributor)
+    end
+
+    # A date column cannot hold an AH date whose numbers have no CE day,
+    # such as 1582/10/10 (see #177). It is left out, like a bound that is
+    # not a date.
+    it 'quick-creates a filter from a search whose AH date has no CE day of its numbers' do
+      filter = quick_create('Example Reform Filter', 'q=&date_format=ah&date_from=1582%2F10%2F10&date_to=1582%2F12%2F01')
+      expect(filter).to have_attributes(date_format: 'ah', date_from: nil, date_to: Date.new(1582, 12, 1))
     end
 
     it 'deletes a filter' do
