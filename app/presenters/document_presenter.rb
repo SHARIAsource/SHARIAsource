@@ -121,7 +121,7 @@ class DocumentPresenter < BasePresenter
       month = I18n.translate('date.month_names',
                              locale: :en_ar)[lunar_hijri_month]
       [
-        "#{lunar_hijri_year} #{month} #{lunar_hijri_year}",
+        "#{lunar_hijri_day} #{month} #{lunar_hijri_year}",
         gregorian_date.to_s(:dd_month_yyyy)
       ].join(' / ')
     end
