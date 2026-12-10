@@ -23,7 +23,7 @@ class Admin::UsersController < AdminController
     @user = User.new permitted_params
     @user.password = @user.password_confirmation = random_pass
     @user.attached_files = uploaded_attached_files
-    if @user.save
+    if within_rights? && @user.save
       @user.update_author(@author)
       flash[:notice] = 'Account created successfully'
       @user.send_reset_password_instructions
@@ -41,7 +41,8 @@ class Admin::UsersController < AdminController
     # Only the form sends the Author box, and saving it blank unlinks the
     # author. The Reset Password button sends no author.
     author_sent = params[:user].key?(:author_id)
-    if @user.update(permitted_params) && (!author_sent || @user.update_author(@author))
+    @user.assign_attributes permitted_params
+    if within_rights? && @user.save && (!author_sent || @user.update_author(@author))
       flash[:notice] = 'Account updated successfully'
       redirect_to admin_users_path
     else
@@ -71,6 +72,22 @@ class Admin::UsersController < AdminController
                                  :is_admin, :is_senior_scholar, :is_password_protector,
                                  :is_original_author,
                                  :role_id, :term_start_year, :term_end_year)
+  end
+
+  # Only an admin gives or takes the admin role. Any other user places an
+  # account under themselves or under an account in their own tree. When
+  # @user breaks either rule, it gets the reason as an error.
+  def within_rights?
+    return true if current_user.is_admin?
+
+    reason =
+      if @user.is_admin? != @user.is_admin_was.present?
+        'Only an admin can change the Admin box'
+      elsif !current_user.self_and_descendant_ids.include?(@user.parent_id)
+        'The supervisor must be you or an account under you'
+      end
+    @user.errors.add(:base, reason) if reason
+    !reason
   end
 
   def fetch_author

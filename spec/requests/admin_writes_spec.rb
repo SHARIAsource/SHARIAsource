@@ -451,20 +451,21 @@ RSpec.describe 'Admin writes', type: :request do
         email: 'new-account@example.org', first_name: 'Example', last_name: 'Al Newcomer', author_id: '',
         collaborator_id: Collaborator.find_by!(name: 'Example Library 2').id.to_s, parent_id: editor.id.to_s,
         role_id: contributor.role_id.to_s, term_start_year: '2021', term_end_year: '2025',
-        is_admin: '0', is_editor: '0', is_senior_scholar: '1', is_original_author: '0',
+        is_editor: '0', is_senior_scholar: '1', is_original_author: '0',
         is_password_protector: '1', requires_approval: '1', disabled: '0', avatar_cache: '',
         about: '<p>An invented account.</p>'
       }
     end
 
     # An Editor who is not an admin manages only the accounts under them.
+    # Their form sends no Admin box.
     before { contributor.update!(parent: editor) }
 
     def expect_account(user, email)
       expect(user).to have_attributes(
         email: email, first_name: 'Example', last_name: 'Al Newcomer', last_name_without_articles: 'Newcomer',
         collaborator: Collaborator.find_by!(name: 'Example Library 2'), parent: editor, role: contributor.role,
-        term_start_year: 2021, term_end_year: 2025, is_admin: false, is_editor: false, is_senior_scholar: true,
+        term_start_year: 2021, term_end_year: 2025, is_admin: nil, is_editor: false, is_senior_scholar: true,
         is_original_author: false, is_password_protector: true, requires_approval: true, disabled: false,
         about: '<p>An invented account.</p>'
       )
@@ -619,6 +620,141 @@ RSpec.describe 'Admin writes', type: :request do
         post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s) }
         expect(response).to redirect_to('/admin/users')
         expect(author.reload.user).to eq User.find_by!(email: 'new-account@example.org')
+      end
+    end
+
+    # Only an admin gives or takes the admin role. Any other user places an
+    # account under themselves or under an account in their own tree.
+    context 'for an Editor who is not an admin' do
+      let(:outsider) { create(:user) }
+      let(:no_role) { 'Only an admin can change the Admin box' }
+      let(:no_place) { 'The supervisor must be you or an account under you' }
+
+      it 'does not create an account with the admin role' do
+        post '/admin/users', params: { user: fields.merge(is_admin: '1') }
+        expect(User.exists?(email: 'new-account@example.org')).to be false
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [no_role]
+      end
+
+      it 'does not give the admin role to an account under them' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', first_name: 'Renamed', is_admin: '1')
+        }
+        expect(contributor.reload).to have_attributes(is_admin: nil, first_name: 'Example')
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [no_role]
+      end
+
+      it 'does not take the admin role from an account under them' do
+        contributor.update!(is_admin: true)
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', is_admin: '0')
+        }
+        expect(contributor.reload.is_admin).to be true
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [no_role]
+      end
+
+      # A request that sends the box as it stands changes no role.
+      it 'saves an account when the Admin box is sent as it stands' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', is_admin: '0')
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(contributor.reload).to have_attributes(is_admin: false, last_name: 'Al Newcomer')
+      end
+
+      it 'does not create an account outside their tree, or with no supervisor' do
+        [outsider.id.to_s, ''].each do |parent_id|
+          post '/admin/users', params: { user: fields.merge(parent_id: parent_id) }
+          expect(User.exists?(email: 'new-account@example.org')).to be false
+          expect(response).to have_http_status(:ok)
+          expect(error_shown).to eq [no_place]
+        end
+      end
+
+      it 'does not move an account under them outside their tree' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', first_name: 'Renamed', parent_id: outsider.id.to_s)
+        }
+        expect(contributor.reload).to have_attributes(parent: editor, first_name: 'Example')
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [no_place]
+      end
+
+      it 'creates an account under an account in their tree, and moves it under themselves' do
+        post '/admin/users', params: { user: fields.merge(parent_id: contributor.id.to_s) }
+        expect(response).to redirect_to('/admin/users')
+        account = User.find_by!(email: 'new-account@example.org')
+        expect(account.parent).to eq contributor
+
+        patch "/admin/users/#{account.id}", params: { user: fields.merge(parent_id: editor.id.to_s) }
+        expect(response).to redirect_to('/admin/users')
+        expect(account.reload.parent).to eq editor
+      end
+
+      # The forms offer only what the rules allow, so the save of a form as
+      # it opens is not refused.
+      it 'gets forms that offer only their own tree as supervisors and lock the Admin box' do
+        outsider
+        get '/admin/users/new'
+        form = Nokogiri::HTML(response.body)
+        offered = form.css('#user_parent_id option').map { |option| option['value'] }
+        expect(offered).to contain_exactly(editor.id.to_s, contributor.id.to_s)
+        expect(form.css('input[name="user[is_admin]"]:not([disabled])')).to be_empty
+        expect(form.at_css('#user_is_admin[disabled]')).not_to be_nil
+        # No option is marked, so a browser sends the first.
+        post '/admin/users', params: { user: fields.merge(parent_id: offered.first) }
+        expect(response).to redirect_to('/admin/users')
+
+        get "/admin/users/#{contributor.id}/edit"
+        form = Nokogiri::HTML(response.body)
+        # An account cannot go under itself.
+        expect(form.css('#user_parent_id option').map { |option| [option['value'], option['selected']] })
+          .to eq [[editor.id.to_s, 'selected']]
+        expect(form.css('input[name="user[is_admin]"]:not([disabled])')).to be_empty
+      end
+    end
+
+    context 'for an admin' do
+      let(:outsider) { create(:user) }
+
+      before { editor.update!(is_admin: true) }
+
+      it 'creates an account with the admin role under any account' do
+        post '/admin/users', params: { user: fields.merge(is_admin: '1', parent_id: outsider.id.to_s) }
+        expect(response).to redirect_to('/admin/users')
+        expect(User.find_by!(email: 'new-account@example.org')).to have_attributes(is_admin: true, parent: outsider)
+      end
+
+      it 'gives and takes the admin role, and moves an account under any account' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', is_admin: '1', parent_id: outsider.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(contributor.reload).to have_attributes(is_admin: true, parent: outsider)
+
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', is_admin: '0', parent_id: outsider.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(contributor.reload.is_admin).to be false
+      end
+
+      it 'gets forms that offer every account as supervisor and an Admin box that works' do
+        outsider
+        get '/admin/users/new'
+        form = Nokogiri::HTML(response.body)
+        expect(form.css('#user_parent_id option').map { |option| option['value'] })
+          .to include(editor.id.to_s, contributor.id.to_s, outsider.id.to_s)
+        expect(form.at_css('#user_is_admin')['disabled']).to be_nil
+
+        get "/admin/users/#{contributor.id}/edit"
+        form = Nokogiri::HTML(response.body)
+        expect(form.css('#user_parent_id option').map { |option| option['value'] })
+          .to include(editor.id.to_s, outsider.id.to_s)
+        expect(form.at_css('#user_is_admin')['disabled']).to be_nil
       end
     end
 
