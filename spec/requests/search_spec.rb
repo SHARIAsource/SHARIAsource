@@ -148,6 +148,41 @@ RSpec.describe 'Search', :solr, type: :request do
       expect(titles('/search', q: '', date_format: 'ah', date_from: '1369/08/29', date_to: '1369/08/29')).to eq []
     end
 
+    # see #147: most of these answered 500.
+    it 'leave out a From or To date that is not a date, and keep the other' do
+      ['02/30/1950', '13/01/1950', '01/01/0', '01//1950', 'ab/cd/1950', '01/01/1950/1', '1950', '01/01/10000'].each do |date|
+        expect(titles('/search', q: '', date_format: 'ce', date_from: date, date_to: '12/31/1900')).to eq ['Waqf Deed']
+        expect(titles('/search', q: '', date_format: 'ce', date_from: '01/01/1900', date_to: date)).to eq ['Fatwa on Coinage']
+      end
+      ['1369/13/01', '1369/09/31', '0/09/01', '1369//01', '1369/ab/01', '1369/09'].each do |date|
+        expect(titles('/search', q: '', date_format: 'ah', date_from: date, date_to: '1300/01/01')).to eq ['Waqf Deed']
+        expect(titles('/search', q: '', date_format: 'ah', date_from: '1300/01/01', date_to: date)).to eq ['Fatwa on Coinage']
+      end
+    end
+
+    # The index holds an AH date as a time made of its Hijri numbers, and no
+    # February has a 30th. The comments give each document's AH date.
+    it 'find a document on the 29th of the second AH month, and take the 30th as its end' do
+      document('Deed of the 29th', gregorian_year: 2018, gregorian_month: 11, gregorian_day: 7) # 1440/02/29
+      document('Deed of the 1st', gregorian_year: 2018, gregorian_month: 11, gregorian_day: 8) # 1440/03/01
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1440/02/29', date_to: '1440/02/29'))
+        .to eq ['Deed of the 29th']
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1440/02/30', date_to: '1440/02/30')).to eq []
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1440/02/01', date_to: '1440/02/30'))
+        .to eq ['Deed of the 29th']
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1440/02/30', date_to: '1440/03/30'))
+        .to eq ['Deed of the 1st']
+    end
+
+    # 1441 is not a leap year, so the index holds 1441/02/29 as 1 March,
+    # the same time as 1441/03/01.
+    it 'find a document on the 29th of the second AH month when that February has 28 days' do
+      document('Deed of the 29th', gregorian_year: 2019, gregorian_month: 10, gregorian_day: 27) # 1441/02/29
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1441/02/29', date_to: '1441/02/29'))
+        .to eq ['Deed of the 29th']
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1441/02/01', date_to: '1441/02/28')).to eq []
+    end
+
     it 'sort the results by date or by author' do
       expect(titles('/search', q: '', sort: 'oldest')).to eq ['Waqf Deed', 'Fatwa on Coinage']
       expect(titles('/search', q: '', sort: 'recent')).to eq ['Fatwa on Coinage', 'Waqf Deed']
