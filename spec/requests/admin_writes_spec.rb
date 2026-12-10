@@ -298,10 +298,13 @@ RSpec.describe 'Admin writes', type: :request do
           sort_order: '2', project_role: 'Project Editor', external_collaborator: '1'
         } }
       ) }
-      # The path only: the controller puts its notice in the query string.
-      expect(URI(response.location).path).to eq '/admin/projects/example-project-four/edit'
+      # See #172: the notice went into the address and was not shown.
+      expect(response).to redirect_to('/admin/projects/example-project-four/edit')
       expect_project project.reload
       expect(membership.reload).to have_attributes(sort_order: 2, project_role: 'Project Editor', external_collaborator: true)
+      follow_redirect!
+      expect(Nokogiri::HTML(response.body).css('.alert-box').map { |box| box.text.delete('×').strip })
+        .to eq ['Project updated successfully']
     end
 
     it 'deletes a project' do
