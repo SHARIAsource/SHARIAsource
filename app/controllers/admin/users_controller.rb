@@ -81,6 +81,18 @@ class Admin::UsersController < AdminController
     else
       @author = nil
     end
+
+    # Linking an author takes it from the account that has it, so that
+    # account must be one the current user may edit.
+    owner = @author&.user
+    return if owner.nil? || current_user.can_edit?(owner)
+
+    # The form again, with what was typed and the reason.
+    @user ||= User.new
+    @user.assign_attributes permitted_params
+    flash.now[:error] = 'That author is linked to an account you may not edit. ' \
+                        'Choose another author, or ask an admin to move it.'
+    render @user.new_record? ? :new : :edit
   end
 
   def fetch_user

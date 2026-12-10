@@ -534,6 +534,11 @@ RSpec.describe 'Admin writes', type: :request do
       Nokogiri::HTML(response.body).at_css('#user_author_id option[selected]')&.[]('value')
     end
 
+    # The errors the form shows.
+    def error_shown
+      Nokogiri::HTML(response.body).css('.alert-box.alert').map { |box| box.text.delete('×').strip }
+    end
+
     # The form shown again after a save that fails keeps the author chosen
     # on it. See #157.
     it 'keeps the author chosen on the new account form when the save fails' do
@@ -560,6 +565,61 @@ RSpec.describe 'Admin writes', type: :request do
       patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'editor@example.org') }
       expect(response).to have_http_status(:ok)
       expect(chosen_author).to be_nil
+    end
+
+    # Linking an author to an account takes it from the account that had
+    # it. An Editor may take it only from an account under them.
+    context 'when the author chosen is linked to another account' do
+      let(:outsider) { create(:user) }
+      let(:refusal) do
+        'That author is linked to an account you may not edit. Choose another author, or ask an admin to move it.'
+      end
+
+      before { author.update!(user: outsider) }
+
+      it 'refuses on the edit form, says why, and saves nothing' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', first_name: 'Renamed', author_id: author.id.to_s)
+        }
+        expect(author.reload.user).to eq outsider
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [refusal]
+        expect(contributor.reload.first_name).to eq 'Example'
+        # The form keeps what the Editor typed.
+        expect(Nokogiri::HTML(response.body).at_css('#user_first_name')['value']).to eq 'Renamed'
+      end
+
+      it 'refuses on the new account form, says why, and makes no account' do
+        post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s) }
+        expect(author.reload.user).to eq outsider
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [refusal]
+        expect(User.exists?(email: 'new-account@example.org')).to be false
+        expect(Nokogiri::HTML(response.body).at_css('#user_email')['value']).to eq 'new-account@example.org'
+      end
+
+      it 'moves the author of an account under the Editor' do
+        author.update!(user: create(:user, parent: editor))
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq contributor
+      end
+
+      it 'lets an admin move the author of any account' do
+        editor.update!(is_admin: true)
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq contributor
+
+        author.update!(user: outsider)
+        post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s) }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq User.find_by!(email: 'new-account@example.org')
+      end
     end
 
     it 'deletes an account' do
