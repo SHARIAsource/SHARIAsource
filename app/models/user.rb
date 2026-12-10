@@ -42,6 +42,9 @@ class User < ActiveRecord::Base
       return is_editor? || (self_and_descendant_ids & object.contributor_ids).any?
     elsif object.is_a? Project
       return is_admin || object.users.include?(self)
+    elsif object.is_a? User
+      # An account in the admin: an admin, or a user above it in the tree.
+      return is_admin || object.ancestors.include?(self)
     end
 
     false

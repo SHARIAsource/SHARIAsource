@@ -99,7 +99,7 @@ Rails.application.routes.draw do
       end
     end
 
-    resources :attached_files, only: [:index, :create]
+    resources :attached_files, only: [:create]
   end
 
   authenticate :user, lambda {|u| u.is_editor? } do

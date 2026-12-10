@@ -32,7 +32,12 @@ class Admin::AttachedFilesController < AdminController
 
     if id && attachable_type
       @attachable = AttachedFile.find_attachable(id: id, type: attachable_type)
-      # TODO: Verify current_user has rights to this @attachable
+      # Every Editor may edit a document, a collaborator and a page. An
+      # account has a narrower rule, the one its form in the admin has.
+      if @attachable.is_a?(User) && !current_user.can_edit?(@attachable)
+        # The upload box shows the text of a 422.
+        render plain: 'You may not attach files to this account.', status: :unprocessable_entity
+      end
     elsif upload_token
       @attachable = attachable_type.constantize.new
       # The files the record will claim when it is saved.

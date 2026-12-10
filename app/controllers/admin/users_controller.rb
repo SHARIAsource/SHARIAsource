@@ -85,8 +85,6 @@ class Admin::UsersController < AdminController
 
   def fetch_user
     @user = User.find params[:id]
-    unless @user.ancestors.include?(current_user) || current_user.is_admin
-      redirect_to admin_users_path
-    end
+    redirect_to admin_users_path unless current_user.can_edit?(@user)
   end
 end
