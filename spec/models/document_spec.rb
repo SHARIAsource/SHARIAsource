@@ -179,6 +179,39 @@ describe Document do
     end
   end
 
+  # The pdf:regenerate rake tasks call this. See #92.
+  describe '.regenerate_all' do
+    let(:pdf) { Rails.root.join('spec', 'fixtures', 'files', 'three-pages.pdf') }
+
+    # Saving a document with a PDF queues a rebuild without text. The spy
+    # is in place before the documents are made, so those jobs do not
+    # reach Redis, and the examples count only the rebuilds with text.
+    before { allow(RegeneratePdfWorker).to receive(:perform_async) }
+
+    let!(:scan) { create(:document, document_style: 'scan', pdf: File.open(pdf)) }
+    let!(:scannotext) { create(:document, document_style: 'scannotext', pdf: File.open(pdf)) }
+
+    before do
+      create(:document, document_style: 'noscan', pdf: File.open(pdf))
+      create(:document, document_style: 'scan')
+    end
+
+    after { FileUtils.rm_rf(CarrierWave::Uploader::Base.root) }
+
+    it 'queues a rebuild for each scan that has a PDF' do
+      Document.regenerate_all(with_text: true)
+      expect(RegeneratePdfWorker).to have_received(:perform_async).with(anything, true).twice
+      expect(RegeneratePdfWorker).to have_received(:perform_async).with(scan.id, true)
+      expect(RegeneratePdfWorker).to have_received(:perform_async).with(scannotext.id, true)
+    end
+
+    it 'queues a rebuild for one document when given its id' do
+      Document.regenerate_all(with_text: true, id: scan.id.to_s)
+      expect(RegeneratePdfWorker).to have_received(:perform_async).with(anything, true).once
+      expect(RegeneratePdfWorker).to have_received(:perform_async).with(scan.id, true)
+    end
+  end
+
   describe 'PDF page images' do
     let(:document) { Document.new(id: 999_999) }
 

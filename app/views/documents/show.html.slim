@@ -131,14 +131,6 @@
                 = ', ' if index > 0
                 = link_to tag.name, search_path(q: tag.name)
 
-          li.suggest-tags= link_to 'Suggest More Tags', '#', class: 'js-suggest-tags'
-
-        = form_for :tag_suggestion, url: document_tag_suggestions_url(@document.object), html: { class: 'tag-suggestion-form'} do |f|
-          label Tag Suggestions
-          = f.text_field :tags, placeholder: 'separate, tags, with commas'
-          button.ss-button type='submit' Submit
-          a.cancel.js-tag-cancel href='#' Cancel
-
       .meta-column.references.js-same-height
         h3 Documents referenced:
         - if @document.referenced_documents.present?
