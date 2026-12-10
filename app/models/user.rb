@@ -45,9 +45,11 @@ class User < ActiveRecord::Base
     false
   end
 
+  # True once saved, also when there is no author to link: the accounts
+  # controller takes a false result as a failed save.
   def update_author(author)
     Author.where(user_id: self.id).update_all(user_id: nil)
-    author.update_attribute(:user_id, self.id) if author
+    author.nil? || author.update_attribute(:user_id, self.id)
   end
 
   def author_id

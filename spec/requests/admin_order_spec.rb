@@ -50,14 +50,7 @@ RSpec.describe 'Admin list order', type: :request do
       # A tree moves and sorts its top level here.
       let(:rows) { model.column_names.include?('parent_id') ? model.where(parent_id: nil) : model.all }
 
-      # These two controllers look the row up by params[:tag_id], but the
-      # route names the parameter topic_id or theme_id.
-      let(:move_fault) do
-        'fails on main, see #122' if [Topic, Theme].include?(model)
-      end
-
       it 'moves a row up' do
-        pending(move_fault) if move_fault
         first, second, *rest = listed(rows)
         click "/admin/#{path}", '▲', "/admin/#{path}/#{second}/sort"
         expect(response).to have_http_status(:ok)
@@ -65,7 +58,6 @@ RSpec.describe 'Admin list order', type: :request do
       end
 
       it 'moves a row down' do
-        pending(move_fault) if move_fault
         first, second, *rest = listed(rows)
         click "/admin/#{path}", '▼', "/admin/#{path}/#{first}/sort"
         expect(response).to have_http_status(:ok)
@@ -74,9 +66,6 @@ RSpec.describe 'Admin list order', type: :request do
 
       if by_name
         it 'sorts the list by name' do
-          if by_name == 'Name'
-            pending('fails on main, see #123')
-          end
           expect_shuffled rows, :name
           click "/admin/#{path}", by_name
           expect(response).to have_http_status(:ok)

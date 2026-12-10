@@ -286,13 +286,22 @@ RSpec.describe 'Admin writes', type: :request do
     end
 
     it 'returns to the list after saving an account with no author' do
-      pending('fails on main, see #121')
       patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'contributor@example.org') }
       expect(response).to redirect_to('/admin/users')
+      expect(flash[:notice]).to eq 'Account updated successfully'
+      expect_account contributor.reload, 'contributor@example.org'
+    end
+
+    it 'shows the form again with the error when an account does not save' do
+      patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'editor@example.org') }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Email has already been taken')
+      expect(contributor.reload.email).to eq 'contributor@example.org'
     end
 
     it 'mails a password reset from the button on the list' do
       patch "/admin/users/#{contributor.id}", params: { user: { force_password_reset: 'true' } }
+      expect(response).to redirect_to('/admin/users')
       mail = ActionMailer::Base.deliveries.last
       expect(mail.to).to eq ['contributor@example.org']
       expect(mail.body.to_s).to include('reset_password_token=')

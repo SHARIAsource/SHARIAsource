@@ -44,7 +44,7 @@ class Admin::TopicsController < AdminController
   end
 
   def sort
-    type = Topic.find params[:tag_id]
+    type = Topic.find params[:topic_id]
     direction = params[:sort_order_position].to_sym
     type.update_attribute :sort_order_position, direction
     head :ok
