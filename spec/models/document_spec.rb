@@ -116,6 +116,36 @@ describe Document do
 
   end
 
+  describe '#viewable_by?' do
+    let(:contributor) { create(:user) }
+    let(:readers) do
+      {
+        'a signed-out visitor' => nil,
+        'a user who is not an Editor' => create(:user),
+        'a contributor' => contributor,
+        'an Editor' => create(:user, is_editor: true)
+      }
+    end
+
+    [
+      ['a signed-out visitor', true, true],
+      ['a signed-out visitor', false, false],
+      ['a user who is not an Editor', true, true],
+      ['a user who is not an Editor', false, false],
+      ['a contributor', true, true],
+      ['a contributor', false, true],
+      ['an Editor', true, true],
+      ['an Editor', false, true]
+    ].each do |who, published, readable|
+      it "#{who} #{readable ? 'can' : 'cannot'} read #{published ? 'a published' : 'an unpublished'} document" do
+        # The owner is none of the readers, so only each reader's own rule
+        # can let them in.
+        document = create(:document, contributors: [contributor], user: create(:user), published: published)
+        expect(document.viewable_by?(readers[who])).to be readable
+      end
+    end
+  end
+
   describe '#txt_to_html' do
     it 'renders page text as HTML paragraphs' do
       expect(Document.new.txt_to_html('Some text')).to eq "<p>Some text</p>\n"

@@ -3,8 +3,10 @@
   meta property='og:description' content=@document.facebook_description
   meta property='og:site_name' content='SHARIAsource'
   title SHARIAsource
-  - if @document.pages.present?
-    meta property='og:image' content=image_url(@document.pages[0].image.url)
+  / A page can have no image. As the RSS feed does, skip those pages.
+  - og_image = @document.pages.map { |page| page.image.url }.compact.first
+  - if og_image
+    meta property='og:image' content=image_url(og_image)
 
 .inner-wrapper.document
   .inner

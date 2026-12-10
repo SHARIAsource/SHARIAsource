@@ -17,6 +17,12 @@ RSpec.describe 'Public pages', type: :request do
     expect(response.body.include?('href="/admin/documents/published"')).to eq signed_in
   end
 
+  # Puts the document's text behind a password.
+  def protect(document)
+    document.update!(use_content_password: true, content_password: 'invented',
+                     body: Body.new(text: '<p>The protected text.</p>'))
+  end
+
   { 'an anonymous Reader' => false, 'an Editor' => true }.each do |who, as_editor|
     context "as #{who}" do
       let(:signed_in) { as_editor }
@@ -61,6 +67,31 @@ RSpec.describe 'Public pages', type: :request do
         get "/documents/#{document.id}"
         expect_page 'Example Historical Primary Sources | SHARIAsource', 'An invented document for testing.'
         expect(response.body.include?('Edit This Document')).to eq as_editor
+      end
+
+      it 'asks for the password of a protected document and hides its text' do
+        protect document
+        get "/documents/#{document.id}"
+        expect_page 'Example Historical Primary Sources | SHARIAsource', 'A password is required to view this content'
+        expect(response.body).not_to include('The protected text.')
+      end
+
+      # See #135: a first page without an image made the page answer 500.
+      it 'renders a scan whose first page has no image' do
+        document.update!(document_style: 'scan')
+        document.pages.create!(number: 1)
+        get "/documents/#{document.id}"
+        expect_page 'Example Historical Primary Sources | SHARIAsource', 'An invented document for testing.'
+        expect(Nokogiri::HTML(response.body).at_css('meta[property="og:image"]')).to be_nil
+
+        # The preview uses the first image there is. Stored without a file,
+        # which is enough to build the image's URL.
+        second = document.pages.create!(number: 2)
+        second.update_column(:image, 'page.jpg')
+        get "/documents/#{document.id}"
+        expect_page 'Example Historical Primary Sources | SHARIAsource', 'An invented document for testing.'
+        og_image = Nokogiri::HTML(response.body).at_css('meta[property="og:image"]')['content']
+        expect(og_image).to eq "http://www.example.com#{second.reload.image.url}"
       end
 
       it 'renders a contributor page' do
@@ -171,13 +202,29 @@ RSpec.describe 'Public pages', type: :request do
 
   context 'signed in as a contributor who is not an Editor' do
     let(:signed_in) { true }
+    let(:contributor) { User.find_by!(email: 'contributor@example.org') }
 
     it 'renders a document they contributed' do
-      pending('fails on main, see #86')
-      sign_in User.find_by!(email: 'contributor@example.org')
+      sign_in contributor
       own = Document.find_by!(title: 'Example Contemporary Primary Sources')
       get "/documents/#{own.id}"
       expect_page 'Example Contemporary Primary Sources | SHARIAsource', 'An invented document for testing.'
+      expect(response.body).to include('Edit This Document')
+    end
+
+    it 'renders a published document they did not contribute' do
+      sign_in contributor
+      get "/documents/#{document.id}"
+      expect_page 'Example Historical Primary Sources | SHARIAsource', 'An invented document for testing.'
+      expect(response.body).not_to include('Edit This Document')
+    end
+
+    it 'asks for the password of a protected document and hides its text' do
+      protect document
+      sign_in contributor
+      get "/documents/#{document.id}"
+      expect_page 'Example Historical Primary Sources | SHARIAsource', 'A password is required to view this content'
+      expect(response.body).not_to include('The protected text.')
     end
   end
 end

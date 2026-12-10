@@ -78,6 +78,44 @@ RSpec.describe 'Admin pages', type: :request do
     end
   end
 
+  # A user who is not an Editor edits the documents that they, or the
+  # accounts under them, contributed. See #86.
+  describe 'a document, for a user who is not an Editor' do
+    let(:contributor) { User.find_by!(email: 'contributor@example.org') }
+
+    before do
+      contributor.update!(accepted_terms: true)
+      sign_in contributor
+    end
+
+    it 'opens the edit page of a document they contributed' do
+      own = Document.find_by!(title: 'Example Contemporary Primary Sources')
+      get "/admin/documents/#{own.id}/edit"
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).title).to eq 'Edit Document | SHARIAsource Admin'
+    end
+
+    it 'opens the edit page of a document they contributed second' do
+      shared = Document.find_by!(title: 'Example Contemporary Primary Sources')
+      # Users sort by last name, so this contributor comes first.
+      shared.update!(contributors: [create(:user, last_name: 'Abbas'), contributor])
+      expect(shared.reload.contributor_ids).to eq [User.find_by!(last_name: 'Abbas').id, contributor.id]
+      get "/admin/documents/#{shared.id}/edit"
+      expect(response).to have_http_status(:ok)
+      expect(Nokogiri::HTML(response.body).title).to eq 'Edit Document | SHARIAsource Admin'
+    end
+
+    it 'refuses to edit a document they did not contribute' do
+      # The Editor contributed it, and the Editor is above them, not under.
+      other = Document.find_by!(title: 'Example Historical Primary Sources')
+      get "/admin/documents/#{other.id}/edit"
+      expect(response).to redirect_to('/')
+      patch "/admin/documents/#{other.id}", params: { document: { title: 'Changed' } }
+      expect(response).to redirect_to('/')
+      expect(other.reload.title).to eq 'Example Historical Primary Sources'
+    end
+  end
+
   describe '/sidekiq' do
     it 'sends an anonymous Reader to the login page' do
       get '/sidekiq'
