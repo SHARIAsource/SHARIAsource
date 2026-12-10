@@ -169,16 +169,33 @@ jobs:
             abort "After up to 120 seconds the document has #{pages} pages and processing_pdf is #{document.processing_pdf}"
           end
         RUBY
+    # A database that stops answering while the workers hold open
+    # connections, as a frozen host does. docker pause freezes its
+    # processes while its kernel still acknowledges packets, so no connect
+    # timeout or TCP setting ends the wait. HealthController gives up after
+    # 3 seconds and drops the connection (see #152); without that, the
+    # first request to each warm worker hung until unicorn killed the
+    # worker at 30 seconds. Four requests at once reach both workers. The
+    # database is unpaused before the codes are checked, so the stack is
+    # healthy again for the next step.
+    - name: Check that /healthz answers 503 while the database is frozen
+      run: |
+        for i in 1 2 3 4; do curl -fsS -o /dev/null http://localhost:8080/healthz & done; wait
+        docker compose pause db
+        codes=$(for i in 1 2 3 4; do curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 http://localhost:8080/healthz & done; wait)
+        docker compose unpause db
+        echo "/healthz answered:" $codes
+        test "$(echo "$codes" | sort -u)" = 503
+        curl -fsS -o /dev/null --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8080/healthz
     # The load balancer replaces a task whose /healthz answers 503. Start
     # the stack waited for the 200; this stops the database and expects
     # the 503, so it must stay the last step that uses the stack. With
     # the database stopped the 503 comes at once. The 10-second limit
     # allows for a new connection to an address that does not answer:
-    # connect_timeout in database.yml ends each attempt after 3 seconds,
-    # and a worker whose connection was closed makes two (see #129). This
-    # step does not cover a database that goes silent while a worker
-    # holds an open connection. That query hangs until unicorn kills the
-    # worker, and no connect timeout applies (see #152).
+    # connect_timeout in database.yml ends each attempt after 3 seconds
+    # (see #129), and HealthController gives up after 3 seconds in all.
+    # The step before covers a database that goes silent while a worker
+    # holds an open connection (see #152).
     - name: Check that /healthz answers 503 without the database
       run: |
         docker compose stop db
