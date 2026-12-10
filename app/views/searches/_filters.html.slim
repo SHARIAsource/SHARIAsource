@@ -20,12 +20,14 @@
       h3
         a.expand-contract href='#'Date
       .filter-content
+        / search_calendar.js finds the date controls by these ids, which a
+        / project page's form, built on a named filter, would not give them.
         .date-block.format
           = f.input :date_format,
             as: :select,
             collection: [['All', ''],['AH', 'ah'], ['CE', 'ce']],
             label: 'Format:',
-            input_html: { name: 'date_format', value: params[:date_format]}
+            input_html: { name: 'date_format', value: params[:date_format], id: 'search_filters_date_format' }
         / .date-block.format
         /   label class="select optional control-label" Format:
         /   input type="radio" name='date_format' value='ce' checked=true id='ce' class="date_format check-label"
@@ -40,13 +42,13 @@
             as: :string,
             label: 'From:',
             placeholder: 'mm/dd/yyyy',
-            input_html: { name: :date_from, value: params[:date_from] }
+            input_html: { name: :date_from, value: params[:date_from], id: 'search_filters_date_from' }
           .date-block
             = f.input :date_to,
               as: :string,
               label: 'To:',
               placeholder:'mm/dd/yyyy',
-              input_html: { name: :date_to, value: params[:date_to] }
+              input_html: { name: :date_to, value: params[:date_to], id: 'search_filters_date_to' }
           div id="other-date-format"
             .date-info id="today-date"
             .date-info id="range-date"

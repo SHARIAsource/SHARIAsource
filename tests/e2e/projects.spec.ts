@@ -79,13 +79,23 @@ test('the project sidebar sends one value for each date field, and the search ke
   await page.goto('/projects/example-project-3');
   const sidebar = page.locator('.search-sidebar');
   await sidebar.locator('.filter-date .expand-contract').click();
+  // The calendar script finds the fields by id. It shows the form of the
+  // chosen calendar and starts a date picker on each.
+  const from = sidebar.locator('[name=date_from]');
+  await sidebar.locator('select[name=date_format]').selectOption('ah');
+  await expect(from).toHaveAttribute('placeholder', 'yyyy/mm/dd');
   await sidebar.locator('select[name=date_format]').selectOption('ce');
+  await expect(from).toHaveAttribute('placeholder', 'mm/dd/yyyy');
+  await expect(from).toHaveClass(/is-calendarsPicker/);
 
   // Sends the sidebar's search with a CE date range, and returns the
   // result count of the answer.
   const search = async (from: string, to: string) => {
     await sidebar.locator('[name=date_from]').fill(from);
     await sidebar.locator('[name=date_to]').fill(to);
+    // Close the date picker, as a reader would, before the Search button.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.calendars-popup:visible')).toHaveCount(0);
     const answered = page.waitForResponse((response) => new URL(response.url()).pathname === '/search');
     await sidebar.getByRole('button', { name: 'Search' }).click();
     const response = await answered;
