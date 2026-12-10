@@ -19,7 +19,7 @@ class Admin::ErasController < AdminController
       flash[:notice] = 'Era created successfully'
       redirect_to admin_eras_path
     else
-      flash[:error] = @era.errors.full_messages.to_sentence
+      flash.now[:error] = @era.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -29,7 +29,7 @@ class Admin::ErasController < AdminController
       flash[:notice] = 'Era updated successfully'
       redirect_to admin_eras_path
     else
-      flash[:error] = @era.errors.full_messages.to_sentence
+      flash.now[:error] = @era.errors.full_messages.to_sentence
       render :edit
     end
   end

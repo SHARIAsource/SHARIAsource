@@ -15,7 +15,7 @@ class Admin::NamedFiltersController < AdminController
       flash[:notice] = 'New filter created successfully'
       redirect_to admin_named_filters_path
     else
-      flash[:error] = @named_filter.errors.full_messages.to_sentence
+      flash.now[:error] = @named_filter.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -25,7 +25,7 @@ class Admin::NamedFiltersController < AdminController
       flash[:notice] = 'filter updated successfully'
       redirect_to admin_named_filters_path
     else
-      flash[:error] = @named_filter.errors.full_messages.to_sentence
+      flash.now[:error] = @named_filter.errors.full_messages.to_sentence
       render :edit
     end
   end

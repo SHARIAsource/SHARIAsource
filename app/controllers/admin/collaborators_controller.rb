@@ -21,7 +21,7 @@ class Admin::CollaboratorsController < AdminController
       flash[:notice] = 'New collaborator created successfully'
       redirect_to admin_collaborators_path
     else
-      flash[:error] = @collaborator.errors.full_messages.to_sentence
+      flash.now[:error] = @collaborator.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -31,7 +31,7 @@ class Admin::CollaboratorsController < AdminController
       flash[:notice] = 'Collaborator updated successfully'
       redirect_to admin_collaborators_path
     else
-      flash[:error] = @collaborator.errors.full_messages.to_sentence
+      flash.now[:error] = @collaborator.errors.full_messages.to_sentence
       render :edit
     end
   end

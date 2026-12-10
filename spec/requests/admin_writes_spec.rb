@@ -86,6 +86,27 @@ RSpec.describe 'Admin writes', type: :request do
       expect(Misc.exists?(slug: 'media-kit')).to be false
     end
 
+    # An error shows with the form it belongs to, and not again on the next
+    # page. See #158.
+    it 'shows the error of a save that fails on its form only' do
+      post '/admin/miscs', params: { misc: fields.merge(slug: 'media-kit') }
+      expect(response.body).to include('cannot start with')
+      get '/admin/miscs'
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('cannot start with')
+    end
+
+    # A message set before a redirect shows on the page it leads to.
+    it 'shows the error of a delete that fails on the list it returns to' do
+      page = Misc.find_by!(slug: 'credits')
+      allow(Misc).to receive(:find).with(page.id.to_s).and_return(page)
+      allow(page).to receive(:destroy).and_return(false)
+      delete "/admin/miscs/#{page.id}"
+      expect(response).to redirect_to('/admin/miscs')
+      follow_redirect!
+      expect(response.body).to include('An error occurred while trying to delete that misc page')
+    end
+
     it 'updates a page' do
       page = Misc.find_by!(slug: 'about')
       patch "/admin/miscs/#{page.id}", params: { misc: fields }

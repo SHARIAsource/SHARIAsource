@@ -54,7 +54,7 @@ class Admin::DocumentsController < AdminController
         redirect_to unpublished_admin_documents_path
       end
     else
-      flash[:error] = @document.errors.full_messages.to_sentence
+      flash.now[:error] = @document.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -109,7 +109,7 @@ class Admin::DocumentsController < AdminController
         redirect_to path
       end
     else
-      flash[:error] = @document.errors.full_messages.to_sentence
+      flash.now[:error] = @document.errors.full_messages.to_sentence
       render :edit
     end
   end

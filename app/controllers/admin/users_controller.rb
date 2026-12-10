@@ -29,7 +29,7 @@ class Admin::UsersController < AdminController
       @user.send_reset_password_instructions
       redirect_to admin_users_path
     else
-      flash[:error] = @user.errors.full_messages.to_sentence
+      flash.now[:error] = @user.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -45,7 +45,7 @@ class Admin::UsersController < AdminController
       flash[:notice] = 'Account updated successfully'
       redirect_to admin_users_path
     else
-      flash[:error] = @user.errors.full_messages.to_sentence
+      flash.now[:error] = @user.errors.full_messages.to_sentence
       render :edit
     end
   end

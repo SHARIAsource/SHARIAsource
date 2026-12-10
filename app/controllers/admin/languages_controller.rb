@@ -20,7 +20,7 @@ class Admin::LanguagesController < AdminController
       flash[:notice] = 'Language created successfully'
       redirect_to admin_languages_path
     else
-      flash[:error] = @language.errors.full_messages.to_sentence
+      flash.now[:error] = @language.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -30,7 +30,7 @@ class Admin::LanguagesController < AdminController
       flash[:notice] = 'Language updated successfully'
       redirect_to admin_languages_path
     else
-      flash[:error] = @language.errors.full_messages.to_sentence
+      flash.now[:error] = @language.errors.full_messages.to_sentence
       render :edit
     end
   end

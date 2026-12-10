@@ -19,7 +19,7 @@ class Admin::ReferenceTypesController < AdminController
       flash[:notice] = 'Reference Type created successfully'
       redirect_to admin_reference_types_path
     else
-      flash[:error] = @reference_type.errors.full_messages.to_sentence
+      flash.now[:error] = @reference_type.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -29,7 +29,7 @@ class Admin::ReferenceTypesController < AdminController
       flash[:notice] = 'Reference Type updated successfully'
       redirect_to admin_reference_types_path
     else
-      flash[:error] = @reference_type.errors.full_messages.to_sentence
+      flash.now[:error] = @reference_type.errors.full_messages.to_sentence
       render :edit
     end
   end

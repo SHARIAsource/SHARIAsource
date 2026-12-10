@@ -19,7 +19,7 @@ class Admin::ThemesController < AdminController
       flash[:notice] = 'Theme created successfully'
       redirect_to admin_themes_path
     else
-      flash[:error] = @theme.errors.full_messages.to_sentence
+      flash.now[:error] = @theme.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -29,7 +29,7 @@ class Admin::ThemesController < AdminController
       flash[:notice] = 'Theme updated successfully'
       redirect_to admin_themes_path
     else
-      flash[:error] = @theme.errors.full_messages.to_sentence
+      flash.now[:error] = @theme.errors.full_messages.to_sentence
       render :edit
     end
   end
