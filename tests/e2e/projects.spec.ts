@@ -52,23 +52,50 @@ test('Unselect All in a sidebar filter block clears only that block', async ({ p
   await expect(filter).toBeChecked();
   const address = page.url();
 
-  // A click on a block's title opens the block and closes it again, so
-  // the clicks go to its hidden controls as events.
   const languages = page.locator('.search-sidebar .filter-language .filter-block');
+  await languages.locator('.expand-contract').click();
   // The sidebar sends its form when a box changes.
   const searchResponse = () => page.waitForResponse((response) => new URL(response.url()).pathname === '/search');
   let searched = searchResponse();
-  await languages.locator('li input[type=checkbox]').first().dispatchEvent('click');
+  // The box is drawn on its label; the input itself has no size.
+  await languages.locator('li label').first().click();
   await searched;
   await expect(languages.locator('li input:checked')).toHaveCount(1);
 
   const sent: string[] = [];
   page.on('request', (request) => sent.push(new URL(request.url()).pathname));
   searched = searchResponse();
-  await languages.getByText('Unselect All', { exact: true }).dispatchEvent('click');
+  await languages.getByText('Unselect All', { exact: true }).click();
   await searched;
   await expect(languages.locator('li input:checked')).toHaveCount(0);
   await expect(filter).toBeChecked();
   await expect(page).toHaveURL(address);
   expect(sent.filter((path) => path.startsWith('/projects/'))).toEqual([]);
 });
+
+// see #160: a click on a block's title opened the block, and the block
+// closed again once the next animation had run.
+for (const path of ['/search?q=', '/projects/example-project-3']) {
+  test(`a sidebar filter block stays open after a click, on ${path}`, async ({ page }) => {
+    // jQuery slides a block open or shut. Wait until no slide runs.
+    const settled = () => page.waitForFunction(() => !(window as any).jQuery(':animated').length);
+    await page.goto(path);
+    await settled();
+    const contents = page.locator('.search-sidebar .filter-block .filter-content');
+    const language = page.locator('.search-sidebar .filter-language .filter-block');
+
+    await language.locator('.expand-contract').click();
+    await settled();
+    await expect(language.locator('.filter-content')).toBeVisible();
+    await language.locator('.expand-contract').click();
+    await settled();
+    await expect(language.locator('.filter-content')).toBeHidden();
+
+    await page.locator('.filter-header .expand-all a').click();
+    await settled();
+    for (const content of await contents.all()) await expect(content).toBeVisible();
+    await page.locator('.filter-header .contract-all a').click();
+    await settled();
+    for (const content of await contents.all()) await expect(content).toBeHidden();
+  });
+}
