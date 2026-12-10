@@ -224,10 +224,18 @@ RSpec.describe 'Public pages', type: :request do
       expect(response).to redirect_to('/users/login')
     end
 
-    it 'suggests tags for a document' do
-      pending('fails on main, see #89')
-      post "/documents/#{document.id}/tag-suggestions", params: { tag_suggestion: { tags: 'one, two' } }
-      expect(response).to redirect_to("/documents/#{document.id}")
+    # Tag suggestions were removed. See #89.
+    it 'shows no tag suggestion form on a document page' do
+      get "/documents/#{document.id}"
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('Suggest More Tags')
+      expect(response.body).not_to include('tag-suggestion')
+    end
+
+    # Rails answers 404 for a path with no route; the specs raise it instead.
+    it 'has no address for tag suggestions' do
+      expect { post "/documents/#{document.id}/tag-suggestions", params: { tag_suggestion: { tags: 'one, two' } } }
+        .to raise_error(ActionController::RoutingError)
     end
   end
 
