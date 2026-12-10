@@ -135,3 +135,30 @@ for (const path of ['/search?q=', '/projects/example-project-3']) {
     for (const content of await contents.all()) await expect(content).toBeHidden();
   });
 }
+
+// see #174: the header counted the results' closed summaries as closed
+// filter blocks, so it never showed every block as closed. On a project
+// page the date format started on All, the named filter's stored format.
+for (const path of ['/search?q=', '/projects/example-project-3']) {
+  test(`the sidebar header and date format start as on the search page, on ${path}`, async ({ page }) => {
+    const settled = () => page.waitForFunction(() => !(window as any).jQuery(':animated').length);
+    await page.goto(path);
+    await settled();
+    await expect(page.locator('.search-results .summary-block.is-contracted').first()).toBeAttached();
+    await expect(page.locator('.search-sidebar select[name=date_format]')).toHaveValue('ce');
+
+    // Every filter block starts closed, so only "expand all" shows.
+    const expandAll = page.locator('.filter-header .expand-all a');
+    const contractAll = page.locator('.filter-header .contract-all a');
+    await expect(expandAll).toBeVisible();
+    await expect(contractAll).toBeHidden();
+    await expandAll.click();
+    await settled();
+    await expect(expandAll).toBeHidden();
+    await expect(contractAll).toBeVisible();
+    await contractAll.click();
+    await settled();
+    await expect(expandAll).toBeVisible();
+    await expect(contractAll).toBeHidden();
+  });
+}

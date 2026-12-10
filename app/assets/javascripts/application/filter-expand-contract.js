@@ -4,7 +4,8 @@
 
   function checkExpandContractAll() {
     $filterHeader.removeClass('all-expanded all-contracted')
-    if ($('.filter-block').length === $('.is-contracted').length) {
+    // Only the filter blocks: the results' summaries are contracted too.
+    if ($('.filter-block').length === $('.filter-block.is-contracted').length) {
       $filterHeader.addClass('all-contracted')
     }
     if (!$('.filter-block.is-contracted').length) {
