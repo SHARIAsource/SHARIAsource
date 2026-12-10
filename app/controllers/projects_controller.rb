@@ -47,12 +47,15 @@ class ProjectsController < ApplicationController
           query.with(:id, filters.named_filter_additional_documents.map(&:id).flatten) if filters.named_filter_additional_documents.any?
           query.without(:id, filters.named_filter_excluded_documents.map(&:id).flatten) if filters.named_filter_excluded_documents.any?
           # As on the search page, the range applies only under a CE or AH
-          # format, and both ends are kept. Sunspot turns a date into a time
-          # as it does a document's own date.
+          # format, and both ends are kept. The bounds are times made of the
+          # dates' numbers, as the search page's are, so they land where the
+          # index put a document of the same numbers. A Date would skip the
+          # days it cannot hold: the day after 1582/10/04 is the 15th.
           date_field = { 'ce' => :gregorian_date, 'ah' => :lunar_hijri_date }[filters.date_format]
           if date_field
-            query.with(date_field).greater_than_or_equal_to(filters.date_from) if filters.date_from
-            query.with(date_field).less_than(filters.date_to + 1.day) if filters.date_to
+            from, to = [filters.date_from, filters.date_to].map { |date| Time.utc(date.year, date.month, date.day) if date }
+            query.with(date_field).greater_than_or_equal_to(from) if from
+            query.with(date_field).less_than(to + 1.day) if to
           end
           query.order_by(:name)
         end

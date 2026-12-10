@@ -404,6 +404,18 @@ RSpec.describe 'Search', :solr, type: :request do
       expect(titles("/projects/#{project.slug}")).to eq ['Fatwa on Coinage']
     end
 
+    # A Date has no 5 to 14 October 1582, so the day after a To date of
+    # 1582/10/04 was the 15th. The comments give each document's AH date.
+    # Only the Solr image in docker/solr tells the two apart: the old Solr
+    # that sunspot_solr starts leaves that document out either way.
+    it 'ends an AH range of its filter at the end of its To date, across the CE reform gap' do
+      named_filter(topic: topic, date_format: 'ah',
+                   date_from: Date.new(1582, 1, 1), date_to: Date.new(1582, 10, 4))
+      document('Deed of the 15th', topics: [topic], gregorian_year: 2157, gregorian_month: 2, gregorian_day: 25) # 1582/09/15
+      document('Deed of the 10th', topics: [topic], gregorian_year: 2157, gregorian_month: 3, gregorian_day: 20) # 1582/10/10
+      expect(titles("/projects/#{project.slug}")).to eq ['Deed of the 15th']
+    end
+
     # As the search page ignores dates under All. Filters saved before the
     # format was a choice can hold dates that nobody chose.
     it 'ignores the date range of a filter with no CE or AH format' do
