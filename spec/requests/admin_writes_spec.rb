@@ -187,6 +187,35 @@ RSpec.describe 'Admin writes', type: :request do
       expect(format.select { |option| option['selected'] }.map { |option| option['value'] }).to eq ['ce']
     end
 
+    # A date column holds only the days of its own calendar. It has no 30th
+    # of the second month, which an AH range can end on, and no 29 February
+    # 1300, which Ruby takes for a date and Postgres does not. See #177.
+    {
+      date_to: ['1440-02-30', 'Date to is not a day a named filter can store. ' \
+                              'End the range a day earlier, or on the first day of the next month.'],
+      date_from: ['1300-02-29', 'Date from is not a day a named filter can store. ' \
+                                'Start the range a day earlier, or on the first day of the next month.']
+    }.each do |field, (date, message)|
+      it "refuses #{date} as #{field} on the new filter form, and says what to do" do
+        post '/admin/named_filters', params: { named_filter: fields.merge(date_format: 'ah', field => date) }
+        expect(NamedFilter.exists?(name: 'Example Filter')).to be false
+        expect(response).to have_http_status(:ok)
+        form = Nokogiri::HTML(response.body)
+        expect(form.css('.alert-box.alert').map { |box| box.text.delete('×').strip }).to eq [message]
+        # The other bound stays as it was typed.
+        other = field == :date_to ? :date_from : :date_to
+        expect(form.at_css(%(input[name="named_filter[#{other}]"]))['value']).to eq fields[other]
+      end
+
+      it "refuses #{date} as #{field} on the edit form, and keeps the date the filter had" do
+        filter = NamedFilter.create!(name: 'Example Old Filter', date_from: '1369-09-01', date_to: '1440-02-29', date_format: 'ah')
+        patch "/admin/named_filters/#{filter.id}", params: { named_filter: { name: 'Example Old Filter', field => date } }
+        expect(filter.reload).to have_attributes(date_from: Date.new(1369, 9, 1), date_to: Date.new(1440, 2, 29))
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(message)
+      end
+    end
+
     # The quick-create box takes the address of a search, and reads it as
     # the search page does.
     def quick_create(name, query)

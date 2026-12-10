@@ -236,6 +236,34 @@ test.describe('the attached-files box', () => {
   });
 });
 
+// A date input sends nothing for a date it cannot read, such as the 30th
+// of the second month of an AH range, so the server cannot refuse that
+// date. The browser checks the named filter form before it sends it. See
+// #177.
+test('the named filter form is not sent while a date field holds a date it cannot read', async ({ page }) => {
+  const name = `Example Unreadable Date ${test.info().project.name} ${Date.now()}`;
+  await page.goto('/admin/named_filters/new');
+  await page.locator('#named_filter_name').fill(name);
+  await page.locator('#named_filter_date_format').selectOption('ah');
+  const to = page.locator('#named_filter_date_to');
+  await to.focus();
+  await page.keyboard.type('02301440');
+  expect(await to.evaluate((input: HTMLInputElement) => [input.value, input.validity.badInput])).toEqual(['', true]);
+
+  // The browser shows its own message at the field and sends nothing. A
+  // form that the browser does not check is sent at once.
+  const sent = page.waitForRequest((request) => request.method() === 'POST', { timeout: 2000 })
+    .then(() => true, () => false);
+  await page.locator('input[type=submit]').click();
+  expect(await sent).toBe(false);
+  await expect(page).toHaveURL(/\/admin\/named_filters\/new$/);
+  await expect(page.locator('.alert-box')).toHaveCount(0);
+
+  await page.goto('/admin/named_filters');
+  await expect(page.getByRole('heading', { name: 'Named filters' })).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+});
+
 // The document tables load their rows from the server, which sorts, pages
 // and searches them.
 const titles = (page: Page) => page.locator('#document-datatable tbody tr td:first-child');
