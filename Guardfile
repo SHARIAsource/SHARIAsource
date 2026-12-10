@@ -37,8 +37,3 @@ guard :rspec, cmd: 'bin/rspec' do
     "spec/features/#{m[1]}_spec.rb"
   end
 end
-
-guard 'sunspot', environment: 'test' do
-  watch('Gemfile.lock')
-  watch('config/sunspot.yml')
-end

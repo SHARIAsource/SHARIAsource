@@ -428,7 +428,6 @@ GEM
     sunspot_rails (2.7.1)
       rails (>= 5)
       sunspot (= 2.7.1)
-    sunspot_solr (2.1.1)
     temple (0.10.7)
     terser (1.2.9)
       execjs (>= 0.3.0, < 3)
@@ -522,7 +521,6 @@ DEPENDENCIES
   sprig (~> 0.1.6)
   sprockets (~> 3.7.2)
   sunspot_rails (~> 2.2)
-  sunspot_solr (~> 2.1.1)
   terser
   tinymce-rails (~> 6.8)
   turbolinks

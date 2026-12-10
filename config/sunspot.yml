@@ -13,7 +13,6 @@ development:
     port: <%= ENV.fetch('SOLR_PORT', 8983) %>
     log_level: INFO
     path: /solr/development
-    solr_home: solr
 
 test:
   solr:
@@ -24,7 +23,3 @@ test:
     # be one an app reads. With the docker/solr image, run it with the
     # command: solr-precreate test /opt/solr/server/solr/configsets/sunspot
     path: /solr/test
-    # For rake sunspot:solr:start. Java runs in sunspot_solr's own solr
-    # directory, so this relative path finds the cores the gem ships.
-    solr_home: solr
-    

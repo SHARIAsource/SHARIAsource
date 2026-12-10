@@ -5,7 +5,6 @@ log/
 tmp/
 .env
 .env.production
-/solr/
 config/database.yml
 config/secrets.yml
 public/uploads/
@@ -20,7 +19,6 @@ tags
 
 shariasource.dump
 shariasource.sql
-sunspot-solr.pid
 public/assets.tar.gz
 .ruby-version
 
