@@ -19,7 +19,7 @@ class Admin::RegionsController < AdminController
       flash[:notice] = 'Region created successfully'
       redirect_to admin_regions_path
     else
-      flash[:error] = @region.errors.full_messages.to_sentence
+      flash.now[:error] = @region.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -29,7 +29,7 @@ class Admin::RegionsController < AdminController
       flash[:notice] = 'Region updated successfully'
       redirect_to admin_regions_path
     else
-      flash[:error] = @region.errors.full_messages.to_sentence
+      flash.now[:error] = @region.errors.full_messages.to_sentence
       render :edit
     end
   end

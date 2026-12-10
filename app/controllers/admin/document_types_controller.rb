@@ -19,7 +19,7 @@ class Admin::DocumentTypesController < AdminController
       flash[:notice] = 'Document Type created successfully'
       redirect_to admin_document_types_path
     else
-      flash[:error] = @document_type.errors.full_messages.to_sentence
+      flash.now[:error] = @document_type.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -29,7 +29,7 @@ class Admin::DocumentTypesController < AdminController
       flash[:notice] = 'Document Type updated successfully'
       redirect_to admin_document_types_path
     else
-      flash[:error] = @document_type.errors.full_messages.to_sentence
+      flash.now[:error] = @document_type.errors.full_messages.to_sentence
       render :edit
     end
   end

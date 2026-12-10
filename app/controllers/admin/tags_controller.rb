@@ -19,7 +19,7 @@ class Admin::TagsController < AdminController
       flash[:notice] = 'Tag created successfully'
       redirect_to admin_tags_path
     else
-      flash[:error] = @tag.errors.full_messages.to_sentence
+      flash.now[:error] = @tag.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -29,7 +29,7 @@ class Admin::TagsController < AdminController
       flash[:notice] = 'Tag updated successfully'
       redirect_to admin_tags_path
     else
-      flash[:error] = @tag.errors.full_messages.to_sentence
+      flash.now[:error] = @tag.errors.full_messages.to_sentence
       render :edit
     end
   end

@@ -10,7 +10,12 @@ class Admin::AttachedFilesController < AdminController
       file: params[:file],
       user: current_user,
     }
-    @attachable.attached_files << AttachedFile.create!(file_params)
+    attached_file = AttachedFile.new(file_params)
+    # The upload box shows this text to the user.
+    unless attached_file.save
+      return render plain: attached_file.errors.full_messages.to_sentence, status: :unprocessable_entity
+    end
+    @attachable.attached_files << attached_file
 
     render partial: 'admin/shared/attached_files_list', locals: {attachable: @attachable}
   end

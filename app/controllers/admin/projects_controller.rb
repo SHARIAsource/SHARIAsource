@@ -15,11 +15,11 @@ class Admin::ProjectsController < AdminController
         flash[:notice] = 'New project created successfully'
         redirect_to edit_admin_project_path @project
       else
-        flash[:error] = @project.errors.full_messages.to_sentence
+        flash.now[:error] = @project.errors.full_messages.to_sentence
         render :new
       end
     rescue ActiveRecord::RecordNotUnique
-      flash[:error] = "Project slug should be unique"
+      flash.now[:error] = "Project slug should be unique"
       render :new
     end
   end
@@ -29,11 +29,11 @@ class Admin::ProjectsController < AdminController
       if @project.update permitted_params
         redirect_to edit_admin_project_path @project, notice: 'Project updated successfully'
       else
-        flash[:error] = @project.errors.full_messages.to_sentence
+        flash.now[:error] = @project.errors.full_messages.to_sentence
         render :edit
       end
     rescue ActiveRecord::RecordNotUnique
-      flash[:error] = "Project slug should be unique"
+      flash.now[:error] = "Project slug should be unique"
       render :edit
     end
   end

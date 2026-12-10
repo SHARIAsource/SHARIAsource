@@ -109,6 +109,16 @@ RSpec.describe 'Admin uploads', type: :request do
     expect(stored(User.find_by!(email: 'new-account@example.org').avatar)).to eq File.binread(image)
   end
 
+  # Each image field asks the browser for the types its uploader takes.
+  # See #165.
+  %w(/admin/collaborators/new /admin/projects/new /admin/users/new).each do |path|
+    it "asks for png, jpeg and gif images on #{path}" do
+      get path
+      accept = Nokogiri::HTML(response.body).css('input[type=file]').map { |input| input['accept'] }
+      expect(accept).to eq ['image/png,image/jpeg,image/gif']
+    end
+  end
+
   # The upload widget on the page, collaborator, account and document
   # forms posts each file with the page's CSRF token and the form's
   # attached_file_token. A record that is not saved yet claims the files
@@ -145,6 +155,20 @@ RSpec.describe 'Admin uploads', type: :request do
       attached = page.attached_files.last
       expect(stored(attached.file)).to eq File.binread(image)
       expect(response.body).to include(attached.file.url)
+    end
+
+    # The upload box shows the reason to the user. See #164.
+    it 'answers a refused file with a 422 and a reason that names the allowed types' do
+      page = Misc.find_by!(slug: 'about')
+      notes = Rack::Test::UploadedFile.new(StringIO.new('Invented notes.'), 'text/plain', original_filename: 'notes.txt')
+      expect do
+        post "/admin/attached_files?id=#{page.id}&type=Misc", params: {
+          authenticity_token: 'example-token', token: 'example-token', name: 'notes.txt', file: notes
+        }
+      end.not_to change(AttachedFile, :count)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.media_type).to eq 'text/plain'
+      expect(response.body).to eq 'File You are not allowed to upload "txt" files, allowed types: png, jpg, jpeg, gif'
     end
 
     # Each form with the upload box on its new page: its path, the fields
@@ -232,6 +256,53 @@ RSpec.describe 'Admin uploads', type: :request do
         misc: { title: 'Example Page', slug: 'example-page', body: '' }, attached_file_token: %w[example-token]
       }
       expect(Misc.find_by!(slug: 'example-page').attached_files).to be_empty
+    end
+
+    # Only an Editor may upload, so only an Editor gets the upload box. The
+    # files already attached to the record still show. See #156.
+    context 'box' do
+      let(:contributor) { User.find_by!(email: 'contributor@example.org') }
+      let(:admin) { create(:user, is_admin: true, accepted_terms: true) }
+      # A document with the seeded Contributor among its contributors.
+      let(:document) { Document.find_by!(title: 'Example Contemporary Primary Sources') }
+      let!(:attached) { AttachedFile.create!(user: editor, attachable: document, file: upload(image, 'image/png')) }
+      let(:forms) do
+        { contributor => ['/admin/documents/new', "/admin/documents/#{document.id}/edit"], admin => ['/admin/miscs/new'] }
+      end
+
+      before { contributor.update!(accepted_terms: true) }
+
+      def open_form(path)
+        get path
+        expect(response).to have_http_status(:ok)
+        Nokogiri::HTML(response.body)
+      end
+
+      it 'is left off the forms of a user who is not an Editor' do
+        forms.each do |user, paths|
+          expect(user.is_editor).to be false
+          sign_in user
+          paths.each do |path|
+            form = open_form(path)
+            expect(form.css('.uploader, input[name=attached_file_token], script:contains("plupload")')).to be_empty, path
+            expect(form.css('.file-list')).not_to be_empty, path
+          end
+        end
+      end
+
+      it 'leaves the files attached to a document listed for a user who is not an Editor' do
+        sign_in contributor
+        open_form "/admin/documents/#{document.id}/edit"
+        expect(response.body).to include(attached.file.url)
+      end
+
+      it 'is on the same forms for an Editor' do
+        forms.values.flatten.each do |path|
+          form = open_form(path)
+          expect(form.css('.uploader')).not_to be_empty, path
+          expect(form.css('script:contains("plupload")')).not_to be_empty, path
+        end
+      end
     end
   end
 end

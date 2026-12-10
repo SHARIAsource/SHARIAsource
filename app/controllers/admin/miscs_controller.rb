@@ -22,7 +22,7 @@ class Admin::MiscsController < AdminController
       flash[:notice] = 'Misc. page created successfully'
       redirect_to admin_miscs_path
     else
-      flash[:error] = @misc.errors.full_messages.to_sentence
+      flash.now[:error] = @misc.errors.full_messages.to_sentence
       render :new
     end
   end
@@ -32,7 +32,7 @@ class Admin::MiscsController < AdminController
       flash[:notice] = 'Misc. page updated successfully'
       redirect_to admin_miscs_path
     else
-      flash[:error] = @misc.errors.full_messages.to_sentence
+      flash.now[:error] = @misc.errors.full_messages.to_sentence
       render :edit
     end
   end

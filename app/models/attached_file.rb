@@ -5,7 +5,8 @@ class AttachedFile < ActiveRecord::Base
   belongs_to :attachable, polymorphic: true, autosave: true, optional: true
 
   validates :user, presence: true
-  validates :file, presence: true
+  # A file the uploader refuses has its own error, which gives the reason.
+  validates :file, presence: true, unless: :file_integrity_error
   validate :token_or_attachable
   before_save :clear_token, :if => :attachable
 

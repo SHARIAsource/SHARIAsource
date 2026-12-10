@@ -8,7 +8,7 @@
           = f.input :featured_library_position, as: :select, collection: (1..3).to_a
       .row
         .large-6.columns
-          = f.input :image, as: :file, input_html: { accept: 'image/png,image/jpg,image/gif' }
+          = f.input :image, as: :file, input_html: { accept: 'image/png,image/jpeg,image/gif' }
         .large-6.columns
           - if @collaborator.image.file
             = image_tag @collaborator.image.url
