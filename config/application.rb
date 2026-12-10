@@ -20,6 +20,10 @@ module Shariasource
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 5.0
+    # load_defaults 5.0 keeps the classic autoloader, which Rails 7.0
+    # removes. Rails 7.0 has no such setting, so this line goes with the
+    # move to it (see #96).
+    config.autoloader = :zeitwerk
 
     # Configuration for the application, engines, and railties goes here.
     #
