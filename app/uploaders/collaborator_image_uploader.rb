@@ -19,8 +19,11 @@ class CollaboratorImageUploader < CarrierWave::Uploader::Base
     %w(png jpg jpeg gif)
   end
 
+  # Names the stored image, and so its corner_cut copy, with .png.
+  # CarrierWave 3 clears original_filename once the file is stored, but
+  # keeps the name that super returns.
   def filename
-    super.chomp(File.extname(super)) + '.png' if original_filename.present?
+    super.chomp(File.extname(super)) + '.png' if super
   end
 
   def cut_corners

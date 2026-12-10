@@ -109,6 +109,16 @@ RSpec.describe 'Admin uploads', type: :request do
     expect(stored(User.find_by!(email: 'new-account@example.org').avatar)).to eq File.binread(image)
   end
 
+  # Each image field asks the browser for the types its uploader takes.
+  # See #165.
+  %w(/admin/collaborators/new /admin/projects/new /admin/users/new).each do |path|
+    it "asks for png, jpeg and gif images on #{path}" do
+      get path
+      accept = Nokogiri::HTML(response.body).css('input[type=file]').map { |input| input['accept'] }
+      expect(accept).to eq ['image/png,image/jpeg,image/gif']
+    end
+  end
+
   # The upload widget on the page, collaborator, account and document
   # forms posts each file with the page's CSRF token and the form's
   # attached_file_token. A record that is not saved yet claims the files
