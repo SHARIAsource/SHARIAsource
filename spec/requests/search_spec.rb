@@ -141,6 +141,15 @@ RSpec.describe 'Search', :solr, type: :request do
         .to eq ['Fatwa on Coinage']
     end
 
+    # A document's date keeps the Julian calendar before 1582, so one can
+    # be dated 29 February 1500. The index holds that day as 1 March, and
+    # the bound rolls the same way.
+    it 'find a document dated on a Julian leap day' do
+      document('Deed of the Leap Day', gregorian_year: 1500, gregorian_month: 2, gregorian_day: 29)
+      expect(titles('/search', q: '', date_format: 'ce', date_from: '02/29/1500', date_to: '02/29/1500'))
+        .to eq ['Deed of the Leap Day']
+    end
+
     it 'leave out a document dated the day before or after the range' do
       expect(titles('/search', q: '', date_format: 'ce', date_from: '06/16/1950', date_to: '06/16/1950')).to eq []
       expect(titles('/search', q: '', date_format: 'ce', date_from: '06/14/1950', date_to: '06/14/1950')).to eq []
@@ -150,11 +159,11 @@ RSpec.describe 'Search', :solr, type: :request do
 
     # see #147: most of these answered 500.
     it 'leave out a From or To date that is not a date, and keep the other' do
-      ['02/30/1950', '13/01/1950', '01/01/0', '01//1950', 'ab/cd/1950', '01/01/1950/1', '1950', '01/01/10000'].each do |date|
+      ['02/30/1950', '13/01/1950', '01/01/0', '01//1950', 'ab/cd/1950', '01/01/1950/1', '01/01/1950/', '01/01/1950//', '1950', '01/01/10000'].each do |date|
         expect(titles('/search', q: '', date_format: 'ce', date_from: date, date_to: '12/31/1900')).to eq ['Waqf Deed']
         expect(titles('/search', q: '', date_format: 'ce', date_from: '01/01/1900', date_to: date)).to eq ['Fatwa on Coinage']
       end
-      ['1369/13/01', '1369/09/31', '0/09/01', '1369//01', '1369/ab/01', '1369/09'].each do |date|
+      ['1369/13/01', '1369/09/31', '0/09/01', '1369//01', '1369/ab/01', '1369/09', '1369/09/01/'].each do |date|
         expect(titles('/search', q: '', date_format: 'ah', date_from: date, date_to: '1300/01/01')).to eq ['Waqf Deed']
         expect(titles('/search', q: '', date_format: 'ah', date_from: '1300/01/01', date_to: date)).to eq ['Fatwa on Coinage']
       end

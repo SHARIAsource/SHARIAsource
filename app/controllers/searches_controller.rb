@@ -72,11 +72,17 @@ class SearchesController < ApplicationController
   end
 
   def parse_date(date, to:)
-    parts = date.to_s.split('/')
+    # -1 keeps an empty part after a last slash, so 01/01/1950/ is not a date.
+    parts = date.to_s.split('/', -1)
     return unless parts.length == 3 && parts.all? { |part| part.match?(/\A\d{1,4}\z/) }
 
     case @filters.date_format
     when 'ce' # mm/dd/yyyy
+      # A document's date is a Date, which keeps the Julian calendar before
+      # 1582 and so has a 29 February 1500. The index holds the date as a
+      # time made of its numbers, where that day rolls into 1 March. The
+      # check below is the Date's, and Time.utc rolls the same way, so a
+      # bound lands where the index put the document.
       month, day, year = parts.map(&:to_i)
       Time.utc(year, month, day) if year > 0 && Date.valid_date?(year, month, day)
     when 'ah' # yyyy/mm/dd
