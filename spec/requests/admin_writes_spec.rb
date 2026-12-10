@@ -335,6 +335,114 @@ RSpec.describe 'Admin writes', type: :request do
     end
   end
 
+  # Projects and named filters are for Editors and admins. The examples
+  # above cover the seeded Editor on each action.
+  describe 'projects and named filters, by role' do
+    let(:project) { Project.find_by!(name: 'Example Project 1') }
+    let!(:filter) { NamedFilter.create!(name: 'Example Filter', q: 'Example') }
+
+    # A member of a project has no more rights in the admin than any other
+    # user who is not an Editor or an admin.
+    context 'for a member of a project who is not an Editor or an admin' do
+      let(:member) { User.find_by!(email: 'contributor@example.org') }
+
+      before do
+        member.update!(accepted_terms: true)
+        project.users << member
+        sign_in member
+      end
+
+      it 'does not open the list of projects' do
+        get '/admin/projects'
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not open the new project form' do
+        get '/admin/projects/new'
+        expect(response).to redirect_to('/')
+      end
+
+      it "does not open their project's form" do
+        get "/admin/projects/#{project.slug}/edit"
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not create a project' do
+        post '/admin/projects', params: { project: { name: 'Example Project 4' } }
+        expect(Project.exists?(name: 'Example Project 4')).to be false
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not change their project' do
+        patch "/admin/projects/#{project.slug}", params: { project: { attribution: '<p>Changed.</p>' } }
+        expect(project.reload.attribution).to be_nil
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not delete their project' do
+        delete "/admin/projects/#{project.slug}"
+        expect(Project.exists?(project.id)).to be true
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not open the list of named filters' do
+        get '/admin/named_filters'
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not open the new named filter form' do
+        get '/admin/named_filters/new'
+        expect(response).to redirect_to('/')
+      end
+
+      it "does not open a named filter's form" do
+        get "/admin/named_filters/#{filter.id}/edit"
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not create a named filter' do
+        post '/admin/named_filters', params: { named_filter: { name: 'Example New Filter' } }
+        expect(NamedFilter.exists?(name: 'Example New Filter')).to be false
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not change a named filter' do
+        patch "/admin/named_filters/#{filter.id}", params: { named_filter: { name: 'Example Renamed Filter' } }
+        expect(filter.reload.name).to eq 'Example Filter'
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not delete a named filter' do
+        delete "/admin/named_filters/#{filter.id}"
+        expect(NamedFilter.exists?(filter.id)).to be true
+        expect(response).to redirect_to('/')
+      end
+    end
+
+    it 'lets an admin who is not an Editor manage projects and named filters' do
+      sign_in create(:user, is_admin: true, accepted_terms: true)
+      ['/admin/projects', '/admin/projects/new', "/admin/projects/#{project.slug}/edit",
+       '/admin/named_filters', '/admin/named_filters/new', "/admin/named_filters/#{filter.id}/edit"].each do |path|
+        get path
+        expect(response).to have_http_status(:ok)
+      end
+
+      post '/admin/projects', params: { project: { name: 'Example Project 4' } }
+      expect(response).to redirect_to('/admin/projects/example-project-4/edit')
+      patch "/admin/projects/#{project.slug}", params: { project: { attribution: '<p>Changed.</p>' } }
+      expect(project.reload.attribution).to eq '<p>Changed.</p>'
+      delete "/admin/projects/#{project.slug}"
+      expect(Project.exists?(project.id)).to be false
+
+      post '/admin/named_filters', params: { named_filter: { name: 'Example New Filter' } }
+      expect(NamedFilter.exists?(name: 'Example New Filter')).to be true
+      patch "/admin/named_filters/#{filter.id}", params: { named_filter: { name: 'Example Renamed Filter' } }
+      expect(filter.reload.name).to eq 'Example Renamed Filter'
+      delete "/admin/named_filters/#{filter.id}"
+      expect(NamedFilter.exists?(filter.id)).to be false
+    end
+  end
+
   describe '/admin/users' do
     let(:contributor) { User.find_by!(email: 'contributor@example.org') }
     let(:author) { Author.find_by!(name: 'Example Author') }
