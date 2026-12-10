@@ -571,7 +571,6 @@ document.addEventListener("turbolinks:load", function() {
      * binds initial things
      */
     function setup_and_bind(){
-        $('.filter-date .filter-content').hide();
         $("#search_filters_date_from").calendarsPicker({
             calender: state.calendar, 
             onSelect: onDateChange

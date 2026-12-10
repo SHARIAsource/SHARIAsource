@@ -234,6 +234,36 @@ RSpec.describe 'Public pages', type: :request do
       expect(response).to redirect_to('/users/login')
     end
 
+    # See #167: the names linked to /users/:id, which has no page.
+    it "links each person's name on the home page and a project page to a page that answers", :aggregate_failures do
+      contributor = User.find_by!(email: 'contributor@example.org')
+      # An editor of two projects who has contributed no documents.
+      newcomer = create(:user, first_name: 'Example', last_name: 'Newcomer')
+      Project.where(featured_position: [1, 2]).each do |project|
+        ProjectsUser.create!(project: project, user: newcomer, project_role: 'Editor', sort_order: 2)
+        ProjectsUser.create!(project: project, user: contributor, project_role: 'Research Assistant', sort_order: 1)
+      end
+      # A document's editor is a name with no account behind it.
+      Document.find_by!(featured_position: 2).editors << Editor.create!(name: 'Example Text Editor')
+      people = [editor, contributor, newcomer].index_by(&:name)
+
+      links = []
+      get '/'
+      home_links = Nokogiri::HTML(response.body).css('.home-block a')
+      expect(response.body).to include('Example Text Editor')
+      expect(home_links.map(&:text)).not_to include('Example Text Editor')
+      links += home_links.select { |a| people.key?(a.text) }
+      get "/projects/#{Project.find_by!(featured_position: 1).slug}"
+      links += Nokogiri::HTML(response.body).css('.project-user-data a').select { |a| people.key?(a.text) }
+      expect(links.map(&:text).uniq).to match_array people.keys
+
+      links.uniq { |a| a['href'] }.each do |a|
+        get a['href']
+        expect_page "#{a.text} | SHARIAsource", a.text
+      end
+      expect(links.map { |a| a['href'] }.uniq).to match_array people.values.map { |person| "/contributors/#{person.id}" }
+    end
+
     # Tag suggestions were removed. See #89.
     it 'shows no tag suggestion form on a document page' do
       get "/documents/#{document.id}"

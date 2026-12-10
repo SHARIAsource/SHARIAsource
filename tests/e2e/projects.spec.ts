@@ -52,23 +52,86 @@ test('Unselect All in a sidebar filter block clears only that block', async ({ p
   await expect(filter).toBeChecked();
   const address = page.url();
 
-  // A click on a block's title opens the block and closes it again, so
-  // the clicks go to its hidden controls as events.
   const languages = page.locator('.search-sidebar .filter-language .filter-block');
+  await languages.locator('.expand-contract').click();
   // The sidebar sends its form when a box changes.
   const searchResponse = () => page.waitForResponse((response) => new URL(response.url()).pathname === '/search');
   let searched = searchResponse();
-  await languages.locator('li input[type=checkbox]').first().dispatchEvent('click');
+  // The box is drawn on its label; the input itself has no size.
+  await languages.locator('li label').first().click();
   await searched;
   await expect(languages.locator('li input:checked')).toHaveCount(1);
 
   const sent: string[] = [];
   page.on('request', (request) => sent.push(new URL(request.url()).pathname));
   searched = searchResponse();
-  await languages.getByText('Unselect All', { exact: true }).dispatchEvent('click');
+  await languages.getByText('Unselect All', { exact: true }).click();
   await searched;
   await expect(languages.locator('li input:checked')).toHaveCount(0);
   await expect(filter).toBeChecked();
   await expect(page).toHaveURL(address);
   expect(sent.filter((path) => path.startsWith('/projects/'))).toEqual([]);
 });
+
+// see #161: each date field was drawn as three drop-downs with one name,
+// so the search got three values for each field.
+test('the project sidebar sends one value for each date field, and the search keeps to the dates', async ({ page }) => {
+  await page.goto('/projects/example-project-3');
+  const sidebar = page.locator('.search-sidebar');
+  await sidebar.locator('.filter-date .expand-contract').click();
+  // The calendar script finds the fields by id. It shows the form of the
+  // chosen calendar and starts a date picker on each.
+  const from = sidebar.locator('[name=date_from]');
+  await sidebar.locator('select[name=date_format]').selectOption('ah');
+  await expect(from).toHaveAttribute('placeholder', 'yyyy/mm/dd');
+  await sidebar.locator('select[name=date_format]').selectOption('ce');
+  await expect(from).toHaveAttribute('placeholder', 'mm/dd/yyyy');
+  await expect(from).toHaveClass(/is-calendarsPicker/);
+
+  // Sends the sidebar's search with a CE date range, and returns the
+  // result count of the answer.
+  const search = async (from: string, to: string) => {
+    await sidebar.locator('[name=date_from]').fill(from);
+    await sidebar.locator('[name=date_to]').fill(to);
+    // Close the date picker, as a reader would, before the Search button.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.calendars-popup:visible')).toHaveCount(0);
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === '/search');
+    await sidebar.getByRole('button', { name: 'Search' }).click();
+    const response = await answered;
+    const sent = new URL(response.url()).searchParams;
+    expect(sent.getAll('date_from')).toEqual([from]);
+    expect(sent.getAll('date_to')).toEqual([to]);
+    return Number((await response.text()).match(/<span class="count">(\d+) result/)![1]);
+  };
+  // The seeded documents are dated the day the dataset was loaded.
+  expect(await search('01/01/2000', '12/31/2999')).toBeGreaterThan(0);
+  expect(await search('01/01/1900', '12/31/1999')).toBe(0);
+});
+
+// see #160: a click on a block's title opened the block, and the block
+// closed again once the next animation had run.
+for (const path of ['/search?q=', '/projects/example-project-3']) {
+  test(`a sidebar filter block stays open after a click, on ${path}`, async ({ page }) => {
+    // jQuery slides a block open or shut. Wait until no slide runs.
+    const settled = () => page.waitForFunction(() => !(window as any).jQuery(':animated').length);
+    await page.goto(path);
+    await settled();
+    const contents = page.locator('.search-sidebar .filter-block .filter-content');
+    const language = page.locator('.search-sidebar .filter-language .filter-block');
+
+    await language.locator('.expand-contract').click();
+    await settled();
+    await expect(language.locator('.filter-content')).toBeVisible();
+    await language.locator('.expand-contract').click();
+    await settled();
+    await expect(language.locator('.filter-content')).toBeHidden();
+
+    await page.locator('.filter-header .expand-all a').click();
+    await settled();
+    for (const content of await contents.all()) await expect(content).toBeVisible();
+    await page.locator('.filter-header .contract-all a').click();
+    await settled();
+    for (const content of await contents.all()) await expect(content).toBeHidden();
+  });
+}

@@ -59,14 +59,15 @@
                 span= " Edited by "
               - else
                 span= "Edited by "
-              = item.editors.map{ |u| link_to(u.name, user_path(u))}.join(", ").html_safe
+              / A document's editors are names with no account to link to.
+              = item.editors_together
               span= "."
             - if item.contributors.length > 0
               - if item.editors.length > 0
                 span= " Contributions by "
               - else
                 span= "Contributions by "
-              = item.contributors.map{ |u| link_to(u.name, user_path(u))}.join(", ").html_safe
+              = item.contributors.map{ |u| link_to(u.name, contributor_path(u))}.join(", ").html_safe
               span= "."
       - if local_assigns.fetch(:more_link, false)
         = link_to 'Commentary', 'https://islamiclaw.blog/', class: 'ss-button'

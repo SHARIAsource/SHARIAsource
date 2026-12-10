@@ -66,6 +66,17 @@ RSpec.describe 'Admin pages', type: :request do
     end
   end
 
+  # A filter has no sort order of its own. See #148.
+  it 'shows no sort field on the named filter forms' do
+    sign_in editor
+    ['/admin/named_filters/new', "/admin/named_filters/#{NamedFilter.first.id}/edit"].each do |path|
+      get path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('name="named_filter[date_format]"')
+      expect(response.body).not_to include('name="named_filter[sort]"')
+    end
+  end
+
   # The document tables load their rows from these. The rows come from
   # Solr, which the test run stubs, so only the database counts show.
   { 'published' => 5, 'unpublished' => 1 }.each do |list, count|
