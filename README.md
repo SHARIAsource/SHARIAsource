@@ -3,12 +3,14 @@
 ## Local dev
 
 ### docker-compose
-- `docker compose up --build` builds the `db` and `rails` services and starts them.
+- `docker compose up --build` builds the `rails` and `solr` services and starts them with `db` and `redis`.
 - Put a PSQL dump from production in `database_dumps`
 - To load the data, `docker compose exec db bash` and then use pg_restore to load the data into the database: `pg_restore -U postgres -d shariasource_local /database_dumps/<EXPORTED_FILE>.dump`
 
 ### Solr
-- Runs within the `rails` container `Dockerfile.dev` using `sunspot_solr` gem. `entrypoint` starts it.
+- Runs as the `solr` service in `docker-compose.yml`, built from `docker/solr`. This is the image that production runs. The app reaches it through `SOLR_HOST`.
+- It has two cores: `development`, which the app searches, and `test`, which the search specs empty and fill.
+- The index is in the `local_solr_data` volume. A core keeps the schema it started with, so after a change to `docker/solr/conf` remove the volume, start again and reindex.
 - If you aren't seeing any search results, you probably need to reindex: `docker compose exec rails bash` and then `bundle exec rake sunspot:reindex`. This usually takes 15-20 minutes.
 
 ### Caching (Redis)

@@ -5,10 +5,9 @@ RUN sed -i 's|deb.debian.org/debian|archive.debian.org/debian|' /etc/apt/sources
 RUN apt-get update --fix-missing
 # imagemagick and libmagickwand-dev are required for the rmagick gem
 # postgresql is required for pg_isready
-# Java (default-jre) is required for the sunspot_solr gem
 # zlib for nokogiri
 # ghostscript is required to turn a PDF's pages into images
-RUN apt-get install -y apt-transport-https ca-certificates gnupg2 curl imagemagick libmagickwand-dev postgresql nano git default-jre zlib1g-dev liblzma-dev patch libxslt-dev libxml2-dev gcc ghostscript
+RUN apt-get install -y apt-transport-https ca-certificates gnupg2 curl imagemagick libmagickwand-dev postgresql nano git zlib1g-dev liblzma-dev patch libxslt-dev libxml2-dev gcc ghostscript
 
 # policy.xml ships with PDF reads disabled; page extraction needs them
 RUN sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/' /etc/ImageMagick-6/policy.xml
@@ -31,8 +30,8 @@ RUN bundle install
 
 COPY . .
 
-# Rails and Solr ports
-EXPOSE 3000 8983
+# Rails port
+EXPOSE 3000
 
 COPY ./entrypoint /entrypoint
 RUN sed -i 's/\r$//g' /entrypoint

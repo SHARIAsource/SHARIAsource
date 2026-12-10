@@ -23,8 +23,12 @@ services:
       DB_PASSWORD: postgres_pw
       DATABASE_URL: postgres://postgres:postgres_pw@db:5432/shariasource_local
       REDIS_URL: redis://redis:6379/0
+      SOLR_HOST: solr
     depends_on:
-      - redis
+      redis:
+        condition: service_started
+      solr:
+        condition: service_healthy
 
   db:
     image: postgres:12.15-alpine
@@ -45,17 +49,24 @@ services:
     image: redis:7-alpine
     container_name: shariasource-redis
 
-  # # Currently being run in the Rails container entrypoint instead?
-  # # TODO replace with proper Dockerized Solr
-  # sunspot:
-  #   # for now, reuses the same image as the Rails service, but runs Sunspot Solr
-  #   image: shariasource
-  #   container_name: shariasource-sunspot
-  #   depends_on: 
-  #     - rails
-  #   command: bundle exec rake sunspot:solr:run
-  #   ports:
-  #     - "8983:8983"
+  # The image that production runs. Its own command makes one core. This
+  # one makes two: "development" for the app, and "test" for the search
+  # specs, which empty their core.
+  solr:
+    build: docker/solr
+    container_name: shariasource-solr
+    command: >
+      bash -c "precreate-core test /opt/solr/server/solr/configsets/sunspot
+      && exec solr-precreate development /opt/solr/server/solr/configsets/sunspot"
+    volumes:
+      - local_solr_data:/var/solr
+    # Solr takes a few seconds to load its cores. The rails service waits
+    # for this, so a spec run does not start before Solr answers.
+    healthcheck:
+      test: curl -fsS -o /dev/null 'http://localhost:8983/solr/development/select?q=*:*'
+      interval: 5s
+      start_period: 60s
 
 volumes:
   local_postgres_data: {}
+  local_solr_data: {}
