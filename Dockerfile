@@ -29,9 +29,8 @@ RUN bundle config set --local build.nokogiri --use-system-libraries \
     && rm -rf /usr/local/bundle/cache /usr/local/bundle/bundler/gems/*/.git
 
 COPY . .
-# database.yml and secrets.yml are gitignored; the example files read everything from ENV
+# database.yml is gitignored; the example file reads everything from ENV
 RUN cp config/database.example.yml config/database.yml \
-    && cp config/secrets.example.yml config/secrets.yml \
     && SECRET_KEY_BASE=dummy bundle exec rake assets:precompile \
     && rm -rf tmp/cache
 

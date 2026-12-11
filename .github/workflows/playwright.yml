@@ -48,9 +48,7 @@ jobs:
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps chromium firefox
     - name: Configure the app
-      run: |
-        cp config/database.example.yml config/database.yml
-        cp config/secrets.example.yml config/secrets.yml
+      run: cp config/database.example.yml config/database.yml
     # Solr from the image in docker/solr, built and started as in rspec.yml;
     # see the note there. The app runs in development, so Solr starts with
     # that core.
@@ -148,7 +146,6 @@ jobs:
       run: |
         docker compose exec -T solr solr create -c test -d /opt/solr/server/solr/configsets/sunspot
         cp config/database.example.yml config/database.yml
-        cp config/secrets.example.yml config/secrets.yml
         docker run --rm --network "container:$(docker compose ps -q web)" -v "$PWD:/app" \
           -e CI -e RAILS_ENV=test -e BUNDLE_WITHOUT= \
           -e DATABASE_URL=postgres://postgres:postgres@db/shariasource_test \
