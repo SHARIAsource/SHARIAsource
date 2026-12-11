@@ -8,7 +8,9 @@ threads 1, 1
 # The rest is for the image. Development and the browser tests in CI run
 # one process on the port `rails server` picks.
 if ENV['RAILS_ENV'] == 'production'
-  # WEB_CONCURRENCY worker processes, 2 when it is unset.
+  # WEB_CONCURRENCY worker processes, 2 when it is unset. At least 1:
+  # config/initializers/timeout.rb stops a process after a request times
+  # out, and puma starts a worker again but not itself.
   workers Integer(ENV.fetch('WEB_CONCURRENCY', 2))
 
   # Load the app once, before the workers fork from it.

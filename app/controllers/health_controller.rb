@@ -3,7 +3,8 @@
 class HealthController < ActionController::Base
   # Seconds to wait for the database. A database that stops answering on an
   # open connection, as a frozen host does, is not limited by connect_timeout,
-  # and without this the check waits until unicorn kills the worker (see #152).
+  # and without this the check waits for the 30-second request limit (see
+  # #152).
   TIMEOUT = 3
 
   def show
