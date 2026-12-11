@@ -244,3 +244,11 @@ input[type="checkbox"] + label.ss-cb-label {
 #acknowledgments, #attribution {
   padding-left: 0.9375rem;
 }
+
+// The page has no search sidebar until #173, so the results take the
+// whole width instead of the right-hand column.
+.project-results .search-results {
+  float: none;
+  width: auto;
+  padding-left: 0;
+}

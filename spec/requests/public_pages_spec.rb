@@ -264,25 +264,36 @@ RSpec.describe 'Public pages', type: :request do
       expect(links.map { |a| a['href'] }.uniq).to match_array people.values.map { |person| "/contributors/#{person.id}" }
     end
 
+    # The values selected in the date format list of the page's sidebar.
+    def selected_date_format(path)
+      get path
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML(response.body).css('select[name=date_format] option[selected]').map { |option| option['value'] }
+    end
+
     # See #174: on a project page the list showed the last named filter's
-    # stored format, usually blank, which is All.
+    # stored format, usually blank, which is All. The project page's checks
+    # are in the next example, skipped until #173. Here the contributor
+    # page takes their place.
     it 'starts the sidebar date format on CE, unless the address names one' do
+      contributor = User.find_by!(email: 'contributor@example.org')
+      ['/search?q=', "/contributors/#{contributor.id}"].each do |path|
+        expect(selected_date_format(path)).to eq(['ce']), path
+      end
+      ['/search?q=&', "/contributors/#{contributor.id}?"].each do |path|
+        expect(selected_date_format("#{path}date_format=ah")).to eq(['ah']), path
+        expect(selected_date_format("#{path}date_format=")).to eq(['']), path
+      end
+    end
+
+    it "starts a project sidebar's date format on CE, not on its named filter's",
+       skip: 'Project pages hide the search sidebar until #173 brings it back.' do
       project = Project.find_by!(name: 'Example Project 1')
       NamedFilter.create!(name: 'Example Filter', q: 'Example', project: project, date_format: 'ah')
-      contributor = User.find_by!(email: 'contributor@example.org')
-      selected = lambda do |path|
-        get path
-        expect(response).to have_http_status(:ok)
-        Nokogiri::HTML(response.body).css('select[name=date_format] option[selected]').map { |option| option['value'] }
-      end
-
-      ["/projects/#{project.slug}", '/search?q=', "/contributors/#{contributor.id}"].each do |path|
-        expect(selected.call(path)).to eq(['ce']), path
-      end
-      ["/projects/#{project.slug}?", '/search?q=&'].each do |path|
-        expect(selected.call("#{path}date_format=ah")).to eq(['ah']), path
-        expect(selected.call("#{path}date_format=")).to eq(['']), path
-      end
+      path = "/projects/#{project.slug}"
+      expect(selected_date_format(path)).to eq ['ce']
+      expect(selected_date_format("#{path}?date_format=ah")).to eq ['ah']
+      expect(selected_date_format("#{path}?date_format=")).to eq ['']
     end
 
     # Tag suggestions were removed. See #89.
