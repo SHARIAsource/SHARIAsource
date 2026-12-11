@@ -30,6 +30,10 @@ class ProjectsController < ApplicationController
         if filters.named_filter_documents.any?
           selected_documents = filters.named_filter_documents
           ref_docs = selected_documents.map(&:referenced_documents).map(&:ids).flatten
+          # Sunspot reads with(:id, []) as any id, so a filter whose selected
+          # documents reference none would list every document. It lists
+          # none. See #194.
+          next if ref_docs.empty?
         end
         search = Document.search do |query|
           query.fulltext filters.q

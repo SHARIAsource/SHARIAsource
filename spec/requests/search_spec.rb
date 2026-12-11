@@ -427,6 +427,17 @@ RSpec.describe 'Search', :solr, type: :request do
       expect(titles("/projects/#{project.slug}")).to eq ['Bequest Register']
     end
 
+    # See #194. Sunspot reads an empty id list as any id.
+    it 'lists the documents that the selected documents of a filter reference, and none when they reference none' do
+      register = document('Bequest Register', topics: [topic])
+      deed = document('Waqf Deed', topics: [topic], referenced_documents: [register])
+      named_filter(topic: topic, named_filter_documents: [deed])
+      expect(titles("/projects/#{project.slug}")).to eq ['Bequest Register']
+
+      deed.update!(referenced_documents: [])
+      expect(titles("/projects/#{project.slug}")).to eq []
+    end
+
     it 'lists five documents to a page' do
       named_filter(topic: topic)
       names = %w[Alpha Beta Gamma Delta Epsilon Zeta].map { |name| "Deed #{name}" }
