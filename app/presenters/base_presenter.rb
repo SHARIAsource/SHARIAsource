@@ -8,7 +8,7 @@ class BasePresenter
   end
 
   def created_at
-    @object.created_at.to_s :dd_month_yyyy
+    @object.created_at.to_formatted_s(:dd_month_yyyy)
   end
 
   def method_missing(method)

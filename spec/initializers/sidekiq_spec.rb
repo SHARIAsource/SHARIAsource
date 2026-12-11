@@ -16,7 +16,11 @@ describe 'config/initializers/sidekiq.rb' do
     allow(Sidekiq).to receive(:server?).and_return(true)
     allow(ENV).to receive(:[]).and_call_original
     allow(ENV).to receive(:[]).with('SIDEKIQ_HEARTBEAT_FILE').and_return(heartbeat)
-    config = Sidekiq.default_configuration
+    # The initializer ran once when the app started. Load it again into a
+    # new configuration: Sidekiq 8 refuses config.redis= once the default
+    # one has opened its Redis pool, which an earlier example may have done.
+    config = Sidekiq::Config.new
+    allow(Sidekiq).to receive(:default_configuration).and_return(config)
     threads = Thread.list
 
     load Rails.root.join('config', 'initializers', 'sidekiq.rb')

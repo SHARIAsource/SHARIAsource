@@ -62,10 +62,8 @@ gem 'seed_dump'
 gem 'nokogiri'
 gem 'rtesseract', '~> 2.0', '>= 2.0.1'
 gem 'similar_text', '~> 0.0.4'
-gem 'whatlanguage', '~> 1.0', '>= 1.0.6'
 gem 'jquery-datatables-rails', '~> 3.3.0'
 gem 'will_paginate', '~> 3.1'
-gem 'eventmachine', '~> 1.0.4'
 gem 'awesome_print'
 gem 'leaflet-rails'
 gem "d3-rails"
@@ -73,11 +71,17 @@ gem 'friendly_id', '~> 5.2.0'
 gem 'bootsnap', require: false
 gem 'sprockets', '~> 3.7.2'
 # gem 'webpacker'
+# Ruby 4.0 drops ostruct from its default gems, so Bundler loads it only
+# when it is listed. app/lib/lat_long_importer.rb requires it, and so
+# does rtesseract 3.1.4.
+gem 'ostruct'
+# Ruby 3.4 did the same to csv. The importer requires it, and so does
+# sprig.
+gem 'csv'
 
 group :development do
   gem 'annotate'
   #gem 'quiet_assets'
-  gem 'spring', '~> 1.1.3'
   gem 'sunspot_solr', '~> 2.1.1'
   gem 'progress_bar'
   gem 'better_errors'
@@ -89,7 +93,6 @@ group :development, :test do
   gem 'factory_bot_rails', '< 5.0.0'
   gem 'rb-fsevent'
   gem 'rspec-rails'
-  gem 'spring-commands-rspec', '~> 1.0.2'
   gem 'pry-rails'
   gem 'rails-dom-testing', '~> 2.0.3'
 end

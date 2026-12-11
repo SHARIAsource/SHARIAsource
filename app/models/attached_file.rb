@@ -39,7 +39,7 @@ class AttachedFile < ActiveRecord::Base
 
   def token_or_attachable
     if !(token || attachable)
-      self.errors[:base] << "Token OR Attachable required"
+      errors.add(:base, "Token OR Attachable required")
     end
   end
 

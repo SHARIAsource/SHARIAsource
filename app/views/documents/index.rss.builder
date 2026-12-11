@@ -23,7 +23,7 @@ xml.rss version: '2.0' do
         else
           xml.description 'No content provided.'
         end
-        xml.pubDate document.created_at.to_s(:rfc822)
+        xml.pubDate document.created_at.to_formatted_s(:rfc822)
         xml.link document_url(document)
         xml.guid document_url(document)
       end

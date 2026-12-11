@@ -358,7 +358,7 @@ class Document < ActiveRecord::Base
     puts msg
     logger.info msg
 
-    images.each {|filename| File.delete(filename) if File.exists?(filename)}
+    images.each {|filename| File.delete(filename) if File.exist?(filename)}
 
     # Only try to delete the temp directory for *this* doc, if it's empty
     if id.to_s == File.basename(image_dir) && (Dir.entries(image_dir) - %w{ . .. }).empty?
@@ -370,7 +370,7 @@ class Document < ActiveRecord::Base
     page_count = options[:page_count]
     base_dir = BASE_PAGE_DIRECTORY + "/#{id}"
     Rails.logger.info "Extracting to #{base_dir} (#{page_count} pages)"
-    FileUtils.mkdir_p(base_dir) unless Dir.exists?(base_dir)
+    FileUtils.mkdir_p(base_dir) unless Dir.exist?(base_dir)
 
     # NOTE: A larger batch size will use more memory inside the each_slice loop and
     #   they don't reduce total processing time like you'd think. Keep it small.

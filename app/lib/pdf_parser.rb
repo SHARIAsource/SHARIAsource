@@ -1,5 +1,4 @@
 require 'rmagick'
-require 'whatlanguage'
 require 'similar_text'
 
 module PdfParser

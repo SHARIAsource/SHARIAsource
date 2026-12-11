@@ -11,7 +11,7 @@ guard 'livereload' do
   end
 end
 
-guard :rspec, cmd: 'spring rspec' do
+guard :rspec, cmd: 'bin/rspec' do
   watch(%r{^spec/.+_spec\.rb$})
   watch(%r{^lib/(.+)\.rb$}) do |m|
     "spec/lib/#{m[1]}_spec.rb"
