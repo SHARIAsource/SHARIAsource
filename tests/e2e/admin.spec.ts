@@ -205,6 +205,29 @@ test('a file attached on the new misc page form stays after a save that fails', 
   await expect(page.locator('.file-list img[alt="tiny.png"]')).toHaveCount(1);
 });
 
+// The box is written for the jQuery UI 1.11 button API. jQuery UI 1.14
+// has that API only because jquery-ui-back-compat.js asks for it. Without
+// it the buttons lose their icons, and no message says so. See #132.
+test('the attached-files box has its button icons, its list view and its progress bar', async ({ page }) => {
+  await page.goto('/admin/miscs/new');
+  await expectUploader(page);
+  const box = page.locator('.attached-files-outer .plupload_container');
+  await expect(box.locator('.plupload_add .ui-icon')).toHaveClass(/ui-icon-circle-plus/);
+  await expect(box.locator('.plupload_start .ui-icon')).toHaveClass(/ui-icon-circle-arrow-e/);
+  // The widget picks the list view through its view switch, which the
+  // admin's styles hide.
+  await expect(box).toHaveClass(/plupload_view_list/);
+  await expect(box).toHaveClass(/ui-resizable/);
+
+  const bar = box.locator('.plupload_progress_container');
+  await expect(bar).toHaveAttribute('aria-valuenow', '0');
+  const uploaded = page.waitForResponse((response) => response.url().includes('/admin/attached_files'));
+  await page.locator('.attached-files-outer input[type=file]').setInputFiles('spec/fixtures/files/tiny.png');
+  expect((await uploaded).status()).toBe(200);
+  await expect(bar).toHaveAttribute('aria-valuenow', '100');
+  await expect(box.locator('.plupload_upload_status')).toHaveText('Uploaded 1/1 files');
+});
+
 // The box takes the extensions AttachedFileUploader allows, and shows why
 // the server refused a file. See #164.
 test.describe('the attached-files box', () => {
