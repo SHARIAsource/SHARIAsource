@@ -43,8 +43,10 @@ class User < ActiveRecord::Base
     elsif object.is_a? Project
       return is_admin || object.users.include?(self)
     elsif object.is_a? User
-      # An account in the admin: an admin, or a user above it in the tree.
-      return is_admin || object.ancestors.include?(self)
+      # An account in the admin. An admin edits any account. Any other
+      # user edits an account under them in the tree that is not an
+      # admin's.
+      return is_admin || (!object.is_admin? && object.ancestors.include?(self))
     end
 
     false

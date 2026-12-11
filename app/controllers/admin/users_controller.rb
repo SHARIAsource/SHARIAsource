@@ -7,7 +7,8 @@ class Admin::UsersController < AdminController
     if current_user.is_admin
       @users = User.all.order(:last_name_without_articles)
     else
-      @users = current_user.descendants.order(:last_name_without_articles)
+      # The accounts under this user that they may edit: see User#can_edit?.
+      @users = current_user.descendants.where(is_admin: [false, nil]).order(:last_name_without_articles)
     end
   end
 

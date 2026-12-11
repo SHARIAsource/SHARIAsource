@@ -172,7 +172,8 @@ RSpec.describe 'Admin uploads', type: :request do
     end
 
     # The account form opens for an admin, and for an Editor only when the
-    # account is under them. Its upload box follows the same rule.
+    # account is under them and is not an admin's. Its upload box follows
+    # the same rule.
     context 'for a saved account' do
       let(:under) { create(:user, parent: editor) }
       let(:outside) { create(:user) }
@@ -207,11 +208,17 @@ RSpec.describe 'Admin uploads', type: :request do
         expect_refused editor
       end
 
+      it "is refused for an admin's account under the Editor" do
+        expect_refused create(:user, parent: editor, is_admin: true)
+      end
+
       it 'is attached to any account by an Editor who is also an admin' do
         editor.update!(is_admin: true)
-        attach_to outside
-        expect(response).to have_http_status(:ok)
-        expect_attached outside
+        [outside, create(:user, parent: editor, is_admin: true)].each do |account|
+          attach_to account
+          expect(response).to have_http_status(:ok)
+          expect_attached account
+        end
       end
     end
 
