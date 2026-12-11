@@ -60,14 +60,40 @@ fqdn() {
   if [ "$1" = '@' ]; then echo "${zone}"; else echo "$1.${zone}"; fi
 }
 
+# One TXT value can be split into several quoted strings at any point, and
+# it means those strings joined. So a record is told apart by its joined
+# form: "v=" "spf1 -all" is an SPF record, and "forward-" "email=..." is a
+# forwarding alias. A quote after an odd number of backslashes is data.
+joined() {
+  sed -E -e ':a' -e 's/(^|[^\\])((\\\\)*)"[[:space:]]+"/\1\2/' -e 'ta'
+}
+
+# The lines of ${answer} whose joined form matches a pattern, or with -v the
+# lines whose joined form does not. Case is ignored. The lines themselves
+# are printed as the server gave them.
+pick() {
+  local keep=0 line
+  if [ "$1" = '-v' ]; then keep=1; shift; fi
+  while IFS= read -r line; do
+    joined <<<"${line}" | grep -q -i -- "$1"
+    [ $? = "${keep}" ] && printf '%s\n' "${line}"
+  done <<<"${answer}"
+  return 0
+}
+
 # Answers on one line, with where each forward-email alias delivers hidden.
-# One TXT value can hold several quoted strings, so everything in it after
-# the alias name is hidden, not only the first string.
+# A forwarding value is shown joined, with everything after the alias name
+# hidden, so no later string and no split of the marker shows a destination.
 show() {
-  local v
-  v=$(sed -E 's/(forward-email=)([^:"]*:)?.*/\1\2<hidden>"/I' <<<"$1")
-  v="${v//$'\n'/ | }"
-  echo "${v:-nothing}"
+  local line v out=''
+  while IFS= read -r line; do
+    v=$(joined <<<"${line}")
+    if grep -q -i 'forward-email=' <<<"${v}"; then
+      line=$(sed -E 's/(forward-email=)([^:"]*:)?.*/\1\2<hidden>"/I' <<<"${v}")
+    fi
+    out+="${out:+ | }${line}"
+  done <<<"$1"
+  echo "${out:-nothing}"
 }
 
 report() {
@@ -81,9 +107,9 @@ same() {
   local name type="$2" a b
   name=$(fqdn "$1")
   ask "${old}" "${name}" "${type}" || return
-  a=$(grep -v "${3:-^$}" <<<"${answer}")
+  a=$(pick -v "${3:-^$}")
   ask "${new}" "${name}" "${type}" || return
-  b=$(grep -v "${3:-^$}" <<<"${answer}")
+  b=$(pick -v "${3:-^$}")
   if [ -n "${a}" ] && [ "${a}" = "${b}" ]; then
     report OK "${name} ${type} matches the old nameserver ($(echo "${a}" | wc -l | tr -d ' ') values)"
   else
@@ -94,12 +120,13 @@ same() {
 
 # The new server's answers are exactly the expected value. With a fourth
 # argument, only the answers that match it count: the SPF check ignores the
-# forward-email values, but fails on a second SPF record.
+# forward-email values, but fails on a second SPF record, however its
+# strings are split.
 has() {
   local name type="$2" want="$3" b
   name=$(fqdn "$1")
   ask "${new}" "${name}" "${type}" || return
-  b=$(grep -i -- "${4:-}" <<<"${answer}")
+  b=$(pick "${4:-}")
   if [ "${b}" = "${want}" ]; then
     report OK "${name} ${type} is ${want}"
   else

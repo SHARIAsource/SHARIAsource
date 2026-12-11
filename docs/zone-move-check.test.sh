@@ -85,6 +85,17 @@ refute 'a destination in a second TXT string stays hidden' shariasource.com \
 ${old} shariasource.com TXT "forward-email=owner:private-" "destination@example.invalid"
 EOF
 
+refute 'a destination stays hidden when the marker is split' shariasource.com \
+  'destination@' <<EOF
+${old} shariasource.com TXT "forward-" "email=owner:destination@example.invalid"
+EOF
+
+refute 'a second SPF record with a split prefix fails' shariasource.net \
+  '^OK +shariasource.net TXT is' <<EOF
+${net_ok}
+${new} shariasource.net TXT "v=" "spf1 a -all"
+EOF
+
 refute 'two SPF records fail' shariasource.com '^OK +shariasource.com TXT is' <<EOF
 ${new} shariasource.com TXT "forward-email=owner:destination@example.invalid"
 ${new} shariasource.com TXT "v=spf1 a include:spf.forwardemail.net -all"
