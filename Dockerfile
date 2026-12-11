@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 ruby:2.7.8-slim-bullseye AS base
+FROM --platform=linux/amd64 ruby:4.0-slim-trixie AS base
 
 ENV RAILS_ENV=production \
     RAILS_LOG_TO_STDOUT=1 \
@@ -9,13 +9,11 @@ ENV RAILS_ENV=production \
 
 WORKDIR /app
 
-# bullseye packages moved off deb.debian.org to archive.debian.org
-# policy.xml ships with PDF reads disabled; Ghostscript needs them for page extraction
-RUN sed -i 's|deb.debian.org/debian|archive.debian.org/debian|' /etc/apt/sources.list \
-    && apt-get update && apt-get install -y --no-install-recommends \
+# Ghostscript turns a PDF's pages into images through ImageMagick. trixie
+# ships ImageMagick 7, whose policy.xml does not block PDF reads.
+RUN apt-get update && apt-get install -y --no-install-recommends \
       imagemagick ghostscript libpq5 libxml2 libxslt1.1 \
-    && rm -rf /var/lib/apt/lists/* \
-    && sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/' /etc/ImageMagick-6/policy.xml
+    && rm -rf /var/lib/apt/lists/*
 
 
 FROM base AS build
@@ -26,8 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY Gemfile Gemfile.lock ./
-RUN gem install bundler:2.4.15 \
-    && bundle config set --local build.nokogiri --use-system-libraries \
+RUN bundle config set --local build.nokogiri --use-system-libraries \
     && bundle install \
     && rm -rf /usr/local/bundle/cache /usr/local/bundle/bundler/gems/*/.git
 

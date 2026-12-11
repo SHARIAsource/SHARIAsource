@@ -43,8 +43,8 @@ services:
       POSTGRES_PASSWORD: postgres_pw
       POSTGRES_DB: shariasource_local
 
-  # Sidekiq 7 needs Redis 6.2 or later, which bullseye does not package.
-  # The app reaches it through REDIS_URL.
+  # Sidekiq 8 needs Redis 7.0 or later. The app reaches it through
+  # REDIS_URL.
   redis:
     image: redis:7-alpine
     container_name: shariasource-redis
