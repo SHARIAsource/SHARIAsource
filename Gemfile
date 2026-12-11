@@ -74,6 +74,9 @@ gem 'sprockets', '~> 3.7.2'
 # when it is listed. app/lib/lat_long_importer.rb requires it, and so
 # does rtesseract 3.1.4.
 gem 'ostruct'
+# Ruby 3.4 did the same to csv. The importer requires it, and so does
+# sprig.
+gem 'csv'
 
 group :development do
   gem 'annotate'
