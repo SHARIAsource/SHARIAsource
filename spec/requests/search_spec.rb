@@ -209,9 +209,7 @@ RSpec.describe 'Search', :solr, type: :request do
     end
 
     # Years before 1000 and before the calendar reform of 1582, beside one
-    # after 1970. The comments give each document's AH date. No AH year is
-    # below 100: Sunspot reads such a year as two digits, so the index
-    # holds 81 as 1981.
+    # after 1970. The comments give each document's AH date.
     it 'sort and narrow by date across early and recent years' do
       document('Early Letter', gregorian_year: 800, gregorian_month: 6, gregorian_day: 15) # 184/05/19
       document('Old Register', gregorian_year: 1500, gregorian_month: 6, gregorian_day: 15) # 905/11/19
@@ -223,6 +221,33 @@ RSpec.describe 'Search', :solr, type: :request do
         .to contain_exactly('Early Letter', 'Old Register')
       expect(titles('/search', q: '', date_format: 'ah', date_from: '0100/01/01', date_to: '0999/12/29'))
         .to contain_exactly('Early Letter', 'Old Register')
+    end
+
+    # See #193: the index held an AH year below 100 as 19xx or 20xx, so 81
+    # was 1981 and 9 was 2009. The comments give each document's AH date.
+    # The year 9 has no 29 February, so that day is held as 1 March, and
+    # the bound rolls the same way.
+    it 'find a document of the first AH century by its AH date, and not in the 1900s', :aggregate_failures do
+      document('First Century Letter', gregorian_year: 700, gregorian_month: 6, gregorian_day: 15) # 81/04/23
+      document('Early Treaty', gregorian_year: 630, gregorian_month: 6, gregorian_day: 15) # 9/02/29
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '0081/04/23', date_to: '0081/04/23'))
+        .to eq ['First Century Letter']
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '0009/02/29', date_to: '0009/02/29'))
+        .to eq ['Early Treaty']
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '0001/01/01', date_to: '0099/12/29'))
+        .to contain_exactly('First Century Letter', 'Early Treaty')
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '1900/01/01', date_to: '2099/12/29')).to eq []
+    end
+
+    # A CE date before the Hijra gives an AH year of zero or less. The
+    # index held the year 0 as 2000.
+    it 'keep a document dated before the Hijra before AH 1', :aggregate_failures do
+      document('Old Inscription', gregorian_year: 500, gregorian_month: 6, gregorian_day: 15) # -125/03/02
+      document('Letter of the Year Before', gregorian_year: 622, gregorian_month: 1, gregorian_day: 1) # 0/06/13
+      expect(titles('/search', q: '', date_format: 'ah', date_to: '0001/01/01'))
+        .to contain_exactly('Old Inscription', 'Letter of the Year Before')
+      expect(titles('/search', q: '', date_format: 'ah', date_from: '0001/01/01'))
+        .to contain_exactly('Waqf Deed', 'Fatwa on Coinage')
     end
   end
 
