@@ -51,4 +51,4 @@ USER app
 ENV EXECJS_RUNTIME=Disabled
 
 EXPOSE 8080
-CMD ["bundle", "exec", "unicorn", "-c", "config/unicorn.rb"]
+CMD ["bundle", "exec", "puma", "-C", "config/puma.rb"]
