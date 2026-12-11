@@ -36,14 +36,14 @@ class Admin::UsersController < AdminController
   end
 
   def update
-    if params[:user][:force_password_reset]
-      @user.send_reset_password_instructions
-    end
     # Only the form sends the Author box, and saving it blank unlinks the
     # author. The Reset Password button sends no author.
     author_sent = params[:user].key?(:author_id)
     @user.assign_attributes permitted_params
     if within_rights? && @user.save && (!author_sent || @user.update_author(@author))
+      # The Reset Password button sends this alone. The mail goes out
+      # only with a save that went through.
+      @user.send_reset_password_instructions if params[:user][:force_password_reset]
       flash[:notice] = 'Account updated successfully'
       redirect_to admin_users_path
     else

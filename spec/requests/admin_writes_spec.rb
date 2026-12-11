@@ -530,12 +530,26 @@ RSpec.describe 'Admin writes', type: :request do
       expect(contributor.reload.email).to eq 'contributor@example.org'
     end
 
-    it 'mails a password reset from the button on the list' do
-      patch "/admin/users/#{contributor.id}", params: { user: { force_password_reset: 'true' } }
+    # The button sends the reset flag and nothing else.
+    it 'mails one password reset from the button on the list' do
+      expect { patch "/admin/users/#{contributor.id}", params: { user: { force_password_reset: 'true' } } }
+        .to change { ActionMailer::Base.deliveries.size }.by(1)
       expect(response).to redirect_to('/admin/users')
+      expect(flash[:notice]).to eq 'Account updated successfully'
       mail = ActionMailer::Base.deliveries.last
       expect(mail.to).to eq ['contributor@example.org']
       expect(mail.body.to_s).to include('reset_password_token=')
+    end
+
+    # The reset goes out with a save that goes through, and not otherwise.
+    it 'mails no password reset with a save that is refused or fails' do
+      outsider = create(:user)
+      [{ is_admin: '1' }, { parent_id: outsider.id.to_s }, { email: 'editor@example.org' }].each do |sent|
+        expect { patch "/admin/users/#{contributor.id}", params: { user: sent.merge(force_password_reset: 'true') } }
+          .not_to(change { ActionMailer::Base.deliveries.size })
+        expect(response).to have_http_status(:ok)
+        expect(contributor.reload.reset_password_token).to be_nil
+      end
     end
 
     # The button sends no author. See #144.
