@@ -26,7 +26,7 @@ Rails.application.configure do
   # CloudFront keeps anything that arrives without Cache-Control for a day.
   # Uploads are replaced and taken down under the same path, so keep the edge
   # and browser TTL short. Assets are fingerprinted and revalidate cheaply.
-  config.public_file_server.headers = { 'Cache-Control' => 'public, max-age=300' }
+  config.public_file_server.headers = { 'cache-control' => 'public, max-age=300' }
 
   # Compress with a preprocessor.
   # config.assets.js_compressor = :uglifier #try to comment this out to see if ES6 will work - https://github.com/browserify-rails/browserify-rails/issues/137
