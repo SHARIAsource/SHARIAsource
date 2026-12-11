@@ -596,6 +596,13 @@ RSpec.describe 'Admin writes', type: :request do
       Nokogiri::HTML(response.body).css('.alert-box.alert').map { |box| box.text.delete('×').strip }
     end
 
+    # What a browser sends from the Supervisor box: the option marked
+    # selected, or the first option when none is.
+    def supervisor_sent
+      options = Nokogiri::HTML(response.body).css('#user_parent_id option')
+      (options.find { |option| option['selected'] } || options.first)['value']
+    end
+
     # The form shown again after a save that fails keeps the author chosen
     # on it. See #157.
     it 'keeps the author chosen on the new account form when the save fails' do
@@ -749,6 +756,14 @@ RSpec.describe 'Admin writes', type: :request do
         expect(account.reload.parent).to eq editor
       end
 
+      # See #196.
+      it 'starts the new account form under themselves' do
+        get '/admin/users/new'
+        post '/admin/users', params: { user: fields.merge(parent_id: supervisor_sent) }
+        expect(response).to redirect_to('/admin/users')
+        expect(User.find_by!(email: 'new-account@example.org').parent).to eq editor
+      end
+
       # The forms offer only what the rules allow, so the save of a form as
       # it opens is not refused.
       it 'gets forms that offer only their own tree as supervisors and lock the Admin box' do
@@ -759,7 +774,6 @@ RSpec.describe 'Admin writes', type: :request do
         expect(offered).to contain_exactly(editor.id.to_s, contributor.id.to_s)
         expect(form.css('input[name="user[is_admin]"]:not([disabled])')).to be_empty
         expect(form.at_css('#user_is_admin[disabled]')).not_to be_nil
-        # No option is marked, so a browser sends the first.
         post '/admin/users', params: { user: fields.merge(parent_id: offered.first) }
         expect(response).to redirect_to('/admin/users')
 
@@ -795,6 +809,26 @@ RSpec.describe 'Admin writes', type: :request do
         }
         expect(response).to redirect_to('/admin/users')
         expect(contributor.reload.is_admin).to be false
+      end
+
+      # See #196. A blank Supervisor box means no supervisor.
+      it 'keeps the supervisor an account has, or none, when its form is saved as it opens' do
+        [editor, nil].each do |parent|
+          contributor.update!(parent: parent)
+          get "/admin/users/#{contributor.id}/edit"
+          patch "/admin/users/#{contributor.id}", params: {
+            user: fields.merge(email: 'contributor@example.org', parent_id: supervisor_sent)
+          }
+          expect(response).to redirect_to('/admin/users')
+          expect(contributor.reload.parent).to eq(parent)
+        end
+      end
+
+      it 'starts the new account form under the admin' do
+        get '/admin/users/new'
+        post '/admin/users', params: { user: fields.merge(parent_id: supervisor_sent) }
+        expect(response).to redirect_to('/admin/users')
+        expect(User.find_by!(email: 'new-account@example.org').parent).to eq editor
       end
 
       it 'gets forms that offer every account as supervisor and an Admin box that works' do

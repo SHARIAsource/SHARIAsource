@@ -11,9 +11,10 @@
           selected: (params[:user]&.key?(:author_id) ? @author&.id : @user.author_id)
       = f.association :collaborator, collection: Collaborator.all, include_blank: 'None'
       / Admin::UsersController#within_rights? has the rules: only an admin
-      / places an account anywhere, or gives and takes the admin role.
+      / places an account anywhere, or under no supervisor (the blank), or
+      / gives and takes the admin role.
       - supervisors = current_user.is_admin? ? User.all : current_user.self_and_descendants
-      = f.association :parent, collection: supervisors.where.not(id: @user.self_and_descendant_ids), include_blank: false, label: 'Supervisor'
+      = f.association :parent, collection: supervisors.where.not(id: @user.self_and_descendant_ids), include_blank: current_user.is_admin?, label: 'Supervisor'
       = f.association :role, collection: Role.all
       = f.input :term_start_year
       = f.input :term_end_year

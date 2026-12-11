@@ -13,7 +13,8 @@ class Admin::UsersController < AdminController
   end
 
   def new
-    @user = User.new
+    # The Supervisor box starts on the user who makes the account.
+    @user = User.new parent: current_user
   end
 
   def edit
