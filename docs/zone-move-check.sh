@@ -49,14 +49,19 @@ fqdn() {
   if [ "$1" = '@' ]; then echo "${zone}"; else echo "$1.${zone}"; fi
 }
 
-# Hide where each forward-email alias delivers.
-hide() {
-  sed -E 's/(forward-email=[^:" |]*):[^" |]*/\1:<hidden>/g'
+# Answers on one line, with where each forward-email alias delivers hidden.
+# One TXT value can hold several quoted strings, so everything in it after
+# the alias name is hidden, not only the first string.
+show() {
+  local v
+  v=$(sed -E 's/(forward-email=)([^:"]*:)?.*/\1\2<hidden>"/I' <<<"$1")
+  v="${v//$'\n'/ | }"
+  echo "${v:-nothing}"
 }
 
 report() {
   local status="$1" label="$2"
-  printf '%-6s %s\n' "${status}" "${label}" | hide
+  printf '%-6s %s\n' "${status}" "${label}"
   [ "${status}" = 'OK' ] || fail=1
 }
 
@@ -70,7 +75,7 @@ same() {
     report OK "${name} ${type} matches the old nameserver ($(echo "${a}" | wc -l | tr -d ' ') values)"
   else
     report DIFF "${name} ${type}"
-    printf '       old: %s\n       new: %s\n' "${a//$'\n'/ | }" "${b//$'\n'/ | }" | hide
+    printf '       old: %s\n       new: %s\n' "$(show "${a}")" "$(show "${b}")"
   fi
 }
 
@@ -82,8 +87,7 @@ has() {
   if echo "${b}" | grep -qxF "${want}"; then
     report OK "${name} ${type} is ${want}"
   else
-    b="${b//$'\n'/ | }"
-    report DIFF "${name} ${type}: want ${want}, got ${b:-nothing}"
+    report DIFF "${name} ${type}: want ${want}, got $(show "${b}")"
   fi
 }
 
@@ -107,7 +111,7 @@ absent() {
   if [ -z "${b}" ]; then
     report OK "${name} $2 is retired"
   else
-    report DIFF "${name} $2 still answers: ${b//$'\n'/ | }"
+    report DIFF "${name} $2 still answers: $(show "${b}")"
   fi
 }
 
