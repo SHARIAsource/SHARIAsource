@@ -89,7 +89,7 @@ jobs:
       run: docker rm -f solr
 
   # The same tests against the image that deploys: precompiled assets,
-  # unicorn and the production config, with the Solr image from docker/solr.
+  # puma and the production config, with the Solr image from docker/solr.
   # docker-compose.prod.yml runs the stack.
   production-image:
     timeout-minutes: 60
