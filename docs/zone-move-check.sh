@@ -29,14 +29,19 @@ fail=0
 
 # Answers for a name and type from one server, one per line, sorted. A
 # delegation shows up in the authority section when the server is
-# authoritative for the parent, so NS reads both sections.
+# authoritative for the parent, so NS reads both sections. Names are
+# lowercased, but TXT data is kept as the server gives it: a forwarding
+# destination and DMARC1 are case sensitive.
 ask() {
   local server="$1" name="$2" type="$3" flags='+norecurse'
   if [ "${server}" = "${new}" ] && [ "${mode}" = 'resolver' ]; then
     flags='+recurse'
   fi
   dig "${flags}" +noall +answer +authority "@${server}" "${name}" "${type}" \
-    | awk -v t="${type}" '$4 == t { $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print tolower($0) }' \
+    | awk -v t="${type}" '$4 == t {
+        sub(/^[^ \t]+[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]+/, "")
+        print (t == "TXT" ? $0 : tolower($0))
+      }' \
     | sort
 }
 
@@ -143,7 +148,7 @@ else
   # Redirect-only domains: no mail, and two redirect hosts.
   has @ MX '0 .'
   has @ TXT '"v=spf1 -all"'
-  has _dmarc TXT '"v=dmarc1; p=reject;"'
+  has _dmarc TXT '"v=DMARC1; p=reject;"'
   present @
   present www
 fi
