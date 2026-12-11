@@ -296,6 +296,20 @@ RSpec.describe 'Public pages', type: :request do
       expect(selected_date_format("#{path}?date_format=")).to eq ['']
     end
 
+    # See #207: the links reached the chart as "&amp;". Its data is JSON
+    # now, which a name cannot break out of.
+    it 'gives the topics chart its names and links as written' do
+      topic = Topic.find_by!(name: 'Administrative Law')
+      topic.update!(name: %q{</script><b>"Law's" & Order</b>})
+      get '/topics'
+      script = Nokogiri::HTML(response.body).css('script').map(&:text).find { |s| s.include?('#topic-viz') }
+      chart = JSON.parse(script[/CreateViz\((.*), "#topic-viz"\);/, 1])
+      expect(chart['children'].first).to include('name' => topic.name, 'searchLink' => "/search?q=&topic%5B%5D=#{topic.id}")
+      # A circle for each document type with documents, and none for a topic without.
+      expect(chart['children'].first['children'].map { |leaf| leaf['size'] }).to eq [1] * 6
+      expect(chart['children'].second['children']).to eq []
+    end
+
     # Tag suggestions were removed. See #89.
     it 'shows no tag suggestion form on a document page' do
       get "/documents/#{document.id}"

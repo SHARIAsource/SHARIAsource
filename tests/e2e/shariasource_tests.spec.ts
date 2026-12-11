@@ -182,6 +182,34 @@ test('topics_page', async ({ page }) => {
 
 });
 
+// The chart once held each link as "/search?q=&amp;topic%5B%5D=2". Rack 2
+// splits on ";" and still filtered by the topic; Rack 3 does not, and the
+// search returned every document. Only the first topic has documents in
+// the fake dataset, so a search filtered by this one finds none, while an
+// unfiltered search finds them all.
+test('topics_page_links_filter_the_search', async ({ page }) => {
+  const topic = 'Animal Law';
+  const expectFilteredByTopic = async () => {
+    await expect(page.locator("h2.search-heading")).toHaveText("Advanced Search");
+    await expect(page.locator("span.count")).toHaveText("0 results");
+    await expect(page.getByText(`Topic: ${topic}`)).toBeVisible();
+  };
+
+  // The labels of the topics without documents overlap in the chart, so
+  // the test opens the link's address instead of clicking it.
+  await page.goto('/topics');
+  const chartLink = await page.locator("#topic-viz a").filter({ hasText: topic }).getAttribute('href');
+  expect(chartLink).not.toContain('amp;');
+  await page.goto(chartLink!);
+  await expectFilteredByTopic();
+
+  await page.goto('/topics');
+  const tableLink = page.locator("table.browse-table").getByRole('link', { name: topic, exact: true });
+  expect(await tableLink.getAttribute('href')).not.toContain('amp;');
+  await tableLink.click();
+  await expectFilteredByTopic();
+});
+
 test('regions_page', async ({ page }) => {
   // test.slow(); // triples the timeout from 30 to 90 seconds; TODO need to fix the caching
   test.setTimeout(300000); // 5 minutes
