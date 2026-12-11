@@ -7,9 +7,9 @@ jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
-    # Debian 11 ships the headers the old gems build against. Playwright dropped
-    # Debian 11 after 1.61, so it stays pinned until this image moves.
-    container: ruby:2.7.8-bullseye
+    # The Ruby and the Debian release of the production image. The full
+    # image has the headers the gems build against.
+    container: ruby:4.0-trixie
     services:
       postgres:
         image: postgres:16
@@ -31,24 +31,18 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: 22
-    # bullseye packages moved off deb.debian.org to archive.debian.org.
     # The admin tests need a scan with page images: ImageMagick needs
-    # Ghostscript and the PDF read right, as in the production Dockerfile.
+    # Ghostscript, as in the production Dockerfile.
     - name: Install Ghostscript
       run: |
-        sed -i 's|deb.debian.org/debian|archive.debian.org/debian|' /etc/apt/sources.list
-        sed -i '/security/d;/bullseye-updates/d' /etc/apt/sources.list
         apt-get update
         apt-get install -y --no-install-recommends ghostscript
-        sed -i 's/rights="none" pattern="PDF"/rights="read|write" pattern="PDF"/' /etc/ImageMagick-6/policy.xml
     - uses: actions/cache@v6
       with:
         path: /usr/local/bundle
         key: gems-${{ hashFiles('Gemfile.lock') }}
     - name: Install gems
-      run: |
-        gem install bundler:2.4.15
-        bundle install -j4
+      run: bundle install -j4
     - name: Install JavaScript dependencies
       run: npm ci
     - name: Install Playwright Browsers
