@@ -112,9 +112,10 @@
     - if @filters.empty?
     - else
       = simple_form_for @filters, url: search_path, method: :get, remote: true do |f|
-        .search-two-columns.contributor-search
-          .search-sidebar
-            = render 'searches/filters', locals: { f: f }
+        / No search sidebar here: it searched the whole library and the page
+        / never showed the answer. It comes back with #173, narrowing the
+        / project's own documents.
+        .search-two-columns.contributor-search.project-results
           .search-results
             - unless @filters.is_a?(NamedFilter)
               = render 'searches/project_results', locals: { f: f }

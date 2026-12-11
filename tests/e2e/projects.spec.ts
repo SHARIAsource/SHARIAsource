@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 // Example Project 3 and its named filter come from tests/e2e/setup.rb.
 test('Unselect all reloads the project with no filter selected', async ({ page }) => {
@@ -43,6 +43,7 @@ test('each collection control sends one request', async ({ page }) => {
 });
 
 test('Unselect All in a sidebar filter block clears only that block', async ({ page }) => {
+  test.skip(true, 'Project pages hide the search sidebar until #173 brings it back.');
   await page.goto('/projects/example-project-3');
   const filter = page.getByLabel('Example Filter');
   await filter.check();
@@ -76,6 +77,7 @@ test('Unselect All in a sidebar filter block clears only that block', async ({ p
 // see #161: each date field was drawn as three drop-downs with one name,
 // so the search got three values for each field.
 test('the project sidebar sends one value for each date field, and the search keeps to the dates', async ({ page }) => {
+  test.skip(true, 'Project pages hide the search sidebar until #173 brings it back.');
   await page.goto('/projects/example-project-3');
   const sidebar = page.locator('.search-sidebar');
   await sidebar.locator('.filter-date .expand-contract').click();
@@ -109,13 +111,25 @@ test('the project sidebar sends one value for each date field, and the search ke
   expect(await search('01/01/1900', '12/31/1999')).toBe(0);
 });
 
+// The test below ran on a project page until its sidebar was hidden. It
+// runs on a contributor page, which has the same sidebar beside its
+// results, until #173 brings the project sidebar back. The dataset sets
+// that page's id, so the test finds it by Example Editor's link.
+const visit = async (page: Page, path: string) => {
+  if (path === 'a contributor page') {
+    await page.goto('/contributors');
+    path = (await page.locator('#contributors-table a', { hasText: 'Example Editor' }).getAttribute('href'))!;
+  }
+  await page.goto(path);
+};
+
 // see #160: a click on a block's title opened the block, and the block
 // closed again once the next animation had run.
-for (const path of ['/search?q=', '/projects/example-project-3']) {
+for (const path of ['/search?q=', 'a contributor page']) {
   test(`a sidebar filter block stays open after a click, on ${path}`, async ({ page }) => {
     // jQuery slides a block open or shut. Wait until no slide runs.
     const settled = () => page.waitForFunction(() => !(window as any).jQuery(':animated').length);
-    await page.goto(path);
+    await visit(page, path);
     await settled();
     const contents = page.locator('.search-sidebar .filter-block .filter-content');
     const language = page.locator('.search-sidebar .filter-language .filter-block');
@@ -141,6 +155,8 @@ for (const path of ['/search?q=', '/projects/example-project-3']) {
 // page the date format started on All, the named filter's stored format.
 for (const path of ['/search?q=', '/projects/example-project-3']) {
   test(`the sidebar header and date format start as on the search page, on ${path}`, async ({ page }) => {
+    // A contributor page cannot stand in: its Contributors block starts open.
+    test.skip(path.startsWith('/projects/'), 'Project pages hide the search sidebar until #173 brings it back.');
     const settled = () => page.waitForFunction(() => !(window as any).jQuery(':animated').length);
     await page.goto(path);
     await settled();
@@ -162,3 +178,23 @@ for (const path of ['/search?q=', '/projects/example-project-3']) {
     await expect(contractAll).toBeHidden();
   });
 }
+
+// The search sidebar is hidden on project pages until #173. The collections
+// and the results stay, and the results take the sidebar's width.
+test('a project page shows its collections and results, and no search sidebar', async ({ page }) => {
+  await page.goto('/projects/example-project-3');
+  const collections = page.locator('.collection-filters-checkboxes');
+  await expect(collections.getByText('Example Filter', { exact: true })).toBeVisible();
+  await expect(collections.getByText('Unselect all', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Example Filter')).not.toBeChecked();
+
+  const results = page.locator('.search-results');
+  await expect(results.locator('.count')).toHaveText(/^[1-9]\d* results?/);
+  await expect(results.locator('.result').first()).toBeVisible();
+  await expect(page.locator('.search-sidebar')).toHaveCount(0);
+
+  const column = (await page.locator('.project-results').boundingBox())!;
+  const list = (await results.boundingBox())!;
+  expect(list.x).toBeCloseTo(column.x, 0);
+  expect(list.width).toBeCloseTo(column.width, 0);
+});
