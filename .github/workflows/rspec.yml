@@ -47,9 +47,7 @@ jobs:
     - name: Install gems
       run: bundle install -j4
     - name: Configure the app
-      run: |
-        cp config/database.example.yml config/database.yml
-        cp config/secrets.example.yml config/secrets.yml
+      run: cp config/database.example.yml config/database.yml
     # Migrating an empty database writes db/schema.rb again, so a change to
     # it means the file has drifted from the migrations. To fix that, run
     # the migrations from empty on this Postgres version and commit the
