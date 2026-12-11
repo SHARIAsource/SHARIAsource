@@ -14,6 +14,7 @@ searchstrata and www.sources, which are retired. The apex SPF drops `a`
 (inventory finding 3). docs/zone-move-check.sh checks the result.
 """
 import json
+import shlex
 import subprocess
 import sys
 
@@ -63,7 +64,10 @@ def main():
             changes.append(change(name, rtype, ttl, ask(old, name, rtype)))
         # Route53 keeps every TXT value at one name in one record set.
         txt = ask(old, zone, "TXT")
-        aliases = [v for v in txt if v.startswith('"forward-email=')]
+        # One value can be split into several quoted strings at any point,
+        # so it is told apart by those strings joined.
+        aliases = [v for v in txt
+                   if "".join(shlex.split(v)).startswith("forward-email=")]
         if len(aliases) != 7:
             sys.exit(f"expected 7 forward-email aliases, found {len(aliases)}")
         changes.append(change(zone, "TXT", 3600, aliases + [SPF]))
