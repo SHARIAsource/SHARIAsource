@@ -280,6 +280,29 @@ RSpec.describe 'Admin uploads', type: :request do
       end
     end
 
+    # The accounts controller refuses an author before it reaches the
+    # save. The form it shows again keeps the form's files all the same.
+    it 'is claimed by the account when the form is saved again after its author is refused' do
+      author = Author.find_by!(name: 'Example Author')
+      # Linked to an account that is not under the Editor.
+      author.update!(user: create(:user))
+      sent = { email: 'new-account@example.org', first_name: 'Example', last_name: 'Newcomer',
+               author_id: author.id.to_s, collaborator_id: Collaborator.first.id.to_s, parent_id: editor.id.to_s,
+               role_id: editor.role_id.to_s, avatar_cache: '', about: '' }
+      get '/admin/users/new'
+      token = form_token
+      attach 'User', token
+      post '/admin/users', params: { user: sent, attached_file_token: token }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('That author is linked to an account you may not edit.')
+      expect(form_token).to eq token
+      expect(response.body).to include(AttachedFile.find_by!(token: token).file.url)
+
+      post '/admin/users', params: { user: sent.merge(author_id: ''), attached_file_token: form_token }
+      expect(response).to have_http_status(:redirect)
+      expect_attached User.find_by!(email: 'new-account@example.org')
+    end
+
     it "is claimed only by its uploader, even when another user sends its token" do
       other = create(:user, is_editor: true, accepted_terms: true)
       sign_in other

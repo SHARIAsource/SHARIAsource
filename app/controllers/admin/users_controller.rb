@@ -105,8 +105,9 @@ class Admin::UsersController < AdminController
     owner = @author&.user
     return if owner.nil? || current_user.can_edit?(owner)
 
-    # The form again, with what was typed and the reason.
-    @user ||= User.new
+    # The form again, with what was typed and the reason. A new account
+    # keeps the files uploaded on its form, as create gives them to it.
+    @user ||= User.new attached_files: uploaded_attached_files
     @user.assign_attributes permitted_params
     flash.now[:error] = 'That author is linked to an account you may not edit. ' \
                         'Choose another author, or ask an admin to move it.'
