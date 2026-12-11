@@ -27,22 +27,33 @@ esac
 
 fail=0
 
-# Answers for a name and type from one server, one per line, sorted. A
-# delegation shows up in the authority section when the server is
-# authoritative for the parent, so NS reads both sections. Names are
+# Answers for a name and type from one server, one per line, sorted, in
+# ${answer}. A delegation shows up in the authority section when the server
+# is authoritative for the parent, so NS reads both sections. Names are
 # lowercased, but TXT data is kept as the server gives it: a forwarding
 # destination and DMARC1 are case sensitive.
+#
+# An empty answer counts only when the server says NOERROR or NXDOMAIN. A
+# lookup that times out, or gets SERVFAIL or REFUSED, is a DIFF: ask reports
+# it and returns 1, and the check stops there.
 ask() {
   local server="$1" name="$2" type="$3" flags='+norecurse'
   if [ "${server}" = "${new}" ] && [ "${mode}" = 'resolver' ]; then
     flags='+recurse'
   fi
-  dig "${flags}" +noall +answer +authority "@${server}" "${name}" "${type}" \
-    | awk -v t="${type}" '$4 == t {
-        sub(/^[^ \t]+[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]+/, "")
-        print (t == "TXT" ? $0 : tolower($0))
-      }' \
-    | sort
+  answer=$(dig "${flags}" +noall +comments +answer +authority \
+      "@${server}" "${name}" "${type}" \
+    | awk -v t="${type}" '
+        /^;; ->>HEADER<<-/ { ok = /status: (NOERROR|NXDOMAIN),/ }
+        /^;/ { next }
+        $4 == t {
+          sub(/^[^ \t]+[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]+/, "")
+          print (t == "TXT" ? $0 : tolower($0))
+        }
+        END { exit !ok }' \
+    | sort) && return
+  report DIFF "${name} ${type}: the lookup at ${server} failed"
+  return 1
 }
 
 fqdn() {
@@ -69,8 +80,10 @@ report() {
 same() {
   local name type="$2" a b
   name=$(fqdn "$1")
-  a=$(ask "${old}" "${name}" "${type}" | grep -v "${3:-^$}")
-  b=$(ask "${new}" "${name}" "${type}" | grep -v "${3:-^$}")
+  ask "${old}" "${name}" "${type}" || return
+  a=$(grep -v "${3:-^$}" <<<"${answer}")
+  ask "${new}" "${name}" "${type}" || return
+  b=$(grep -v "${3:-^$}" <<<"${answer}")
   if [ -n "${a}" ] && [ "${a}" = "${b}" ]; then
     report OK "${name} ${type} matches the old nameserver ($(echo "${a}" | wc -l | tr -d ' ') values)"
   else
@@ -85,7 +98,8 @@ same() {
 has() {
   local name type="$2" want="$3" b
   name=$(fqdn "$1")
-  b=$(ask "${new}" "${name}" "${type}" | grep -i -- "${4:-}")
+  ask "${new}" "${name}" "${type}" || return
+  b=$(grep -i -- "${4:-}" <<<"${answer}")
   if [ "${b}" = "${want}" ]; then
     report OK "${name} ${type} is ${want}"
   else
@@ -95,11 +109,11 @@ has() {
 
 # The new server gives some answer (an alias to the distribution).
 present() {
-  local name b
+  local name
   name=$(fqdn "$1")
-  b=$(ask "${new}" "${name}" A)
-  if [ -n "${b}" ]; then
-    report OK "${name} A answers ($(echo "${b}" | wc -l | tr -d ' ') addresses)"
+  ask "${new}" "${name}" A || return
+  if [ -n "${answer}" ]; then
+    report OK "${name} A answers ($(echo "${answer}" | wc -l | tr -d ' ') addresses)"
   else
     report DIFF "${name} A: no answer"
   fi
@@ -107,13 +121,13 @@ present() {
 
 # The new server has no such record.
 absent() {
-  local name b
+  local name
   name=$(fqdn "$1")
-  b=$(ask "${new}" "${name}" "$2")
-  if [ -z "${b}" ]; then
+  ask "${new}" "${name}" "$2" || return
+  if [ -z "${answer}" ]; then
     report OK "${name} $2 is retired"
   else
-    report DIFF "${name} $2 still answers: $(show "${b}")"
+    report DIFF "${name} $2 still answers: $(show "${answer}")"
   fi
 }
 
