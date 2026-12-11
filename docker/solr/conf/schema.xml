@@ -52,10 +52,16 @@
          Class names starting with "solr" refer to java classes in the
        org.apache.solr.analysis package.
     -->
+    <!-- The five t types are Point types. They keep the names they had as
+         Trie types, so no field below changes. A Point field can sort,
+         facet or feed a function only with docValues, so each type sets
+         it. An index made with the Trie types must be emptied and
+         rebuilt: on it, filters and date ranges find nothing, and Solr
+         logs no error. -->
     <!-- *** This fieldType is used by Sunspot! *** -->
     <fieldType name="string" class="solr.StrField" omitNorms="true"/>
     <!-- *** This fieldType is used by Sunspot! *** -->
-    <fieldType name="tdouble" class="solr.TrieDoubleField" omitNorms="true"/>
+    <fieldType name="tdouble" class="solr.DoublePointField" omitNorms="true" docValues="true"/>
     <!-- *** This fieldType is used by Sunspot! *** -->
     <fieldType name="rand" class="solr.RandomSortField" omitNorms="true"/>
     <!-- *** This fieldType is used by Sunspot! *** -->
@@ -69,14 +75,14 @@
     <!-- *** This fieldType is used by Sunspot! *** -->
     <fieldType name="boolean" class="solr.BoolField" omitNorms="true"/>
     <!-- *** This fieldType is used by Sunspot! *** -->
-    <fieldType name="tint" class="solr.TrieIntField" omitNorms="true"/>
+    <fieldType name="tint" class="solr.IntPointField" omitNorms="true" docValues="true"/>
     <!-- *** This fieldType is used by Sunspot! *** -->
-    <fieldType name="tlong" class="solr.TrieLongField" omitNorms="true"/>
+    <fieldType name="tlong" class="solr.LongPointField" omitNorms="true" docValues="true"/>
     <!-- *** This fieldType is used by Sunspot! *** -->
-    <fieldType name="tfloat" class="solr.TrieFloatField" omitNorms="true"/>
+    <fieldType name="tfloat" class="solr.FloatPointField" omitNorms="true" docValues="true"/>
     <!-- *** This fieldType is used by Sunspot! *** -->
-    <fieldType name="tdate" class="solr.TrieDateField"
-               omitNorms="true"/>
+    <fieldType name="tdate" class="solr.DatePointField"
+               omitNorms="true" docValues="true"/>
 
     <fieldType name="daterange" class="solr.DateRangeField" />
 

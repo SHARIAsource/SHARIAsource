@@ -176,7 +176,15 @@ class Document < ActiveRecord::Base
     end
 
     time :gregorian_date
-    time :lunar_hijri_date
+    # A time made of the AH date's own numbers, as the bounds of a search
+    # by AH date are (see SearchFilters#parse_date), so a document and a
+    # bound of the same numbers are the same instant. Given the Hijri
+    # value itself, Sunspot turns it to text and reads that with
+    # Time.parse, which takes a year below 100 as 19xx or 20xx. See #193.
+    time :lunar_hijri_date do
+      hijri = lunar_hijri_date
+      Time.utc(hijri.year, hijri.month, hijri.day, hijri.hour, hijri.minute, hijri.second)
+    end
     boolean :published
   end
 
