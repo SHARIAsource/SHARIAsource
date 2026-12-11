@@ -26,7 +26,7 @@ Rails.application.configure do
   # CloudFront keeps anything that arrives without Cache-Control for a day.
   # Uploads are replaced and taken down under the same path, so keep the edge
   # and browser TTL short. Assets are fingerprinted and revalidate cheaply.
-  config.public_file_server.headers = { 'Cache-Control' => 'public, max-age=300' }
+  config.public_file_server.headers = { 'cache-control' => 'public, max-age=300' }
 
   # Compress with a preprocessor.
   # config.assets.js_compressor = :uglifier #try to comment this out to see if ES6 will work - https://github.com/browserify-rails/browserify-rails/issues/137
@@ -68,7 +68,10 @@ Rails.application.configure do
   # config.log_tags = [ :subdomain, :uuid ] Rails 5.1
 
   # Shared with the Sidekiq worker, which writes counts and expires fragments.
-  config.cache_store = :redis_cache_store, { url: ENV['REDIS_URL'], password: ENV['REDIS_PASSWORD'], namespace: 'cache' }
+  # The namespace changed with the move to Rails 8.1, which writes entries
+  # that Rails 6.1 cannot read. With a namespace of its own, tasks on the
+  # old image never meet them during a deploy or after a rollback.
+  config.cache_store = :redis_cache_store, { url: ENV['REDIS_URL'], password: ENV['REDIS_PASSWORD'], namespace: 'cache-rails81' }
 
   # Use a real queuing backend for Active Job (and separate queues per environment).
   # config.active_job.queue_adapter     = :resque

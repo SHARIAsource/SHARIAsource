@@ -19,6 +19,7 @@ RSpec.describe 'The health check', type: :request do
     raw = connection.raw_connection
     allow(raw).to receive(:exec_params) { sleep 3 }
     allow(raw).to receive(:query) { sleep 3 }
+    allow(raw).to receive(:async_exec) { sleep 3 }
 
     started = Time.now
     get '/healthz'
