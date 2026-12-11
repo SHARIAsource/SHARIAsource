@@ -75,7 +75,7 @@ pick() {
   local keep=0 line
   if [ "$1" = '-v' ]; then keep=1; shift; fi
   while IFS= read -r line; do
-    joined <<<"${line}" | grep -q -i -- "$1"
+    grep -q -i -- "$1" <<<"$(joined <<<"${line}")"
     [ $? = "${keep}" ] && printf '%s\n' "${line}"
   done <<<"${answer}"
   return 0
@@ -159,10 +159,12 @@ absent() {
 }
 
 if [ "${zone}" = 'shariasource.com' ]; then
-  # Mail for the root-account mailboxes. These cannot be missed.
+  # Mail for the root-account mailboxes. These cannot be missed. An SPF
+  # record is a value that starts with v=spf1, so a forwarding value that
+  # only contains that text is still compared.
   same @ MX
-  same @ TXT 'v=spf1'
-  has @ TXT '"v=spf1 include:spf.forwardemail.net -all"' '^"v=spf1'
+  same @ TXT '^"v=spf1[ "]'
+  has @ TXT '"v=spf1 include:spf.forwardemail.net -all"' '^"v=spf1[ "]'
   same _dmarc TXT
 
   # Delegations to the zones already in Route53.
@@ -194,7 +196,7 @@ if [ "${zone}" = 'shariasource.com' ]; then
 else
   # Redirect-only domains: no mail, and two redirect hosts.
   has @ MX '0 .'
-  has @ TXT '"v=spf1 -all"' '^"v=spf1'
+  has @ TXT '"v=spf1 -all"' '^"v=spf1[ "]'
   has _dmarc TXT '"v=DMARC1; p=reject;"'
   present @
   present www

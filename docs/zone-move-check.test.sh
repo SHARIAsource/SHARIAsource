@@ -96,6 +96,13 @@ ${net_ok}
 ${new} shariasource.net TXT "v=" "spf1 a -all"
 EOF
 
+refute 'a missing alias whose name contains v=spf1 fails' shariasource.com \
+  '^OK +shariasource.com TXT matches' <<EOF
+${old} shariasource.com TXT "forward-email=v=spf1:destination@example.invalid"
+${old} shariasource.com TXT "forward-email=owner:destination@example.invalid"
+${new} shariasource.com TXT "forward-email=owner:destination@example.invalid"
+EOF
+
 refute 'two SPF records fail' shariasource.com '^OK +shariasource.com TXT is' <<EOF
 ${new} shariasource.com TXT "forward-email=owner:destination@example.invalid"
 ${new} shariasource.com TXT "v=spf1 a include:spf.forwardemail.net -all"
