@@ -70,6 +70,10 @@ gem 'friendly_id', '~> 5.2.0'
 gem 'bootsnap', require: false
 gem 'sprockets', '~> 3.7.2'
 # gem 'webpacker'
+# Ruby 4.0 drops ostruct from its default gems, so Bundler loads it only
+# when it is listed. app/lib/lat_long_importer.rb requires it, and so
+# does rtesseract 3.1.4.
+gem 'ostruct'
 
 group :development do
   gem 'annotate'
