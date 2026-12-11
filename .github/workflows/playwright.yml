@@ -62,7 +62,9 @@ jobs:
     # that core.
     - name: Start Solr
       run: |
-        curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-29.10.2.tgz | tar -xz -C /usr/local/bin --strip-components=1 docker/docker
+        curl -fsSL -o /tmp/docker.tgz https://download.docker.com/linux/static/stable/x86_64/docker-29.10.2.tgz
+        echo '6813af07af22b513006ef8c5a06ce9de8e19342274fdd300999ebd11ef5501d9  /tmp/docker.tgz' | sha256sum -c -
+        tar -xz -C /usr/local/bin --strip-components=1 -f /tmp/docker.tgz docker/docker
         docker build -t portal-solr docker/solr
         docker run -d --name solr --network "${{ job.container.network }}" portal-solr solr-precreate development /opt/solr/server/solr/configsets/sunspot
         curl -fsS -o /dev/null --retry 60 --retry-all-errors --retry-delay 2 'http://solr:8983/solr/development/select?q=*:*'
