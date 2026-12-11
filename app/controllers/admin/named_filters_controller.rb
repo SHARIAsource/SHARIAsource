@@ -1,4 +1,5 @@
 class Admin::NamedFiltersController < AdminController
+  before_action :ensure_elevated!
   before_action :fetch_filter, only: [:edit, :update, :destroy]
 
   def index

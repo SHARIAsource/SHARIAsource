@@ -1,4 +1,5 @@
 class Admin::ProjectsController < AdminController
+  before_action :ensure_elevated!
   before_action :fetch_project, only: [:edit, :update, :destroy]
 
   def index

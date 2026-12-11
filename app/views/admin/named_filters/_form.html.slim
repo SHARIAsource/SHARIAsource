@@ -1,4 +1,7 @@
-= simple_form_for @named_filter, url: form_url do |f|
+/ The browser checks the form before it sends it. A date input sends
+/ nothing for a date it cannot read, so the server cannot refuse that
+/ date (see #177).
+= simple_form_for @named_filter, url: form_url, html: { novalidate: false } do |f|
   .row
     .large-12.columns
       .row

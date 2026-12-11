@@ -187,6 +187,35 @@ RSpec.describe 'Admin writes', type: :request do
       expect(format.select { |option| option['selected'] }.map { |option| option['value'] }).to eq ['ce']
     end
 
+    # A date column holds only the days of its own calendar. It has no 30th
+    # of the second month, which an AH range can end on, and no 29 February
+    # 1300, which Ruby takes for a date and Postgres does not. See #177.
+    {
+      date_to: ['1440-02-30', 'Date to is not a day a named filter can store. ' \
+                              'End the range a day earlier, or on the first day of the next month.'],
+      date_from: ['1300-02-29', 'Date from is not a day a named filter can store. ' \
+                                'Start the range a day earlier, or on the first day of the next month.']
+    }.each do |field, (date, message)|
+      it "refuses #{date} as #{field} on the new filter form, and says what to do" do
+        post '/admin/named_filters', params: { named_filter: fields.merge(date_format: 'ah', field => date) }
+        expect(NamedFilter.exists?(name: 'Example Filter')).to be false
+        expect(response).to have_http_status(:ok)
+        form = Nokogiri::HTML(response.body)
+        expect(form.css('.alert-box.alert').map { |box| box.text.delete('×').strip }).to eq [message]
+        # The other bound stays as it was typed.
+        other = field == :date_to ? :date_from : :date_to
+        expect(form.at_css(%(input[name="named_filter[#{other}]"]))['value']).to eq fields[other]
+      end
+
+      it "refuses #{date} as #{field} on the edit form, and keeps the date the filter had" do
+        filter = NamedFilter.create!(name: 'Example Old Filter', date_from: '1369-09-01', date_to: '1440-02-29', date_format: 'ah')
+        patch "/admin/named_filters/#{filter.id}", params: { named_filter: { name: 'Example Old Filter', field => date } }
+        expect(filter.reload).to have_attributes(date_from: Date.new(1369, 9, 1), date_to: Date.new(1440, 2, 29))
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(message)
+      end
+    end
+
     # The quick-create box takes the address of a search, and reads it as
     # the search page does.
     def quick_create(name, query)
@@ -335,6 +364,114 @@ RSpec.describe 'Admin writes', type: :request do
     end
   end
 
+  # Projects and named filters are for Editors and admins. The examples
+  # above cover the seeded Editor on each action.
+  describe 'projects and named filters, by role' do
+    let(:project) { Project.find_by!(name: 'Example Project 1') }
+    let!(:filter) { NamedFilter.create!(name: 'Example Filter', q: 'Example') }
+
+    # A member of a project has no more rights in the admin than any other
+    # user who is not an Editor or an admin.
+    context 'for a member of a project who is not an Editor or an admin' do
+      let(:member) { User.find_by!(email: 'contributor@example.org') }
+
+      before do
+        member.update!(accepted_terms: true)
+        project.users << member
+        sign_in member
+      end
+
+      it 'does not open the list of projects' do
+        get '/admin/projects'
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not open the new project form' do
+        get '/admin/projects/new'
+        expect(response).to redirect_to('/')
+      end
+
+      it "does not open their project's form" do
+        get "/admin/projects/#{project.slug}/edit"
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not create a project' do
+        post '/admin/projects', params: { project: { name: 'Example Project 4' } }
+        expect(Project.exists?(name: 'Example Project 4')).to be false
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not change their project' do
+        patch "/admin/projects/#{project.slug}", params: { project: { attribution: '<p>Changed.</p>' } }
+        expect(project.reload.attribution).to be_nil
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not delete their project' do
+        delete "/admin/projects/#{project.slug}"
+        expect(Project.exists?(project.id)).to be true
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not open the list of named filters' do
+        get '/admin/named_filters'
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not open the new named filter form' do
+        get '/admin/named_filters/new'
+        expect(response).to redirect_to('/')
+      end
+
+      it "does not open a named filter's form" do
+        get "/admin/named_filters/#{filter.id}/edit"
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not create a named filter' do
+        post '/admin/named_filters', params: { named_filter: { name: 'Example New Filter' } }
+        expect(NamedFilter.exists?(name: 'Example New Filter')).to be false
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not change a named filter' do
+        patch "/admin/named_filters/#{filter.id}", params: { named_filter: { name: 'Example Renamed Filter' } }
+        expect(filter.reload.name).to eq 'Example Filter'
+        expect(response).to redirect_to('/')
+      end
+
+      it 'does not delete a named filter' do
+        delete "/admin/named_filters/#{filter.id}"
+        expect(NamedFilter.exists?(filter.id)).to be true
+        expect(response).to redirect_to('/')
+      end
+    end
+
+    it 'lets an admin who is not an Editor manage projects and named filters' do
+      sign_in create(:user, is_admin: true, accepted_terms: true)
+      ['/admin/projects', '/admin/projects/new', "/admin/projects/#{project.slug}/edit",
+       '/admin/named_filters', '/admin/named_filters/new', "/admin/named_filters/#{filter.id}/edit"].each do |path|
+        get path
+        expect(response).to have_http_status(:ok)
+      end
+
+      post '/admin/projects', params: { project: { name: 'Example Project 4' } }
+      expect(response).to redirect_to('/admin/projects/example-project-4/edit')
+      patch "/admin/projects/#{project.slug}", params: { project: { attribution: '<p>Changed.</p>' } }
+      expect(project.reload.attribution).to eq '<p>Changed.</p>'
+      delete "/admin/projects/#{project.slug}"
+      expect(Project.exists?(project.id)).to be false
+
+      post '/admin/named_filters', params: { named_filter: { name: 'Example New Filter' } }
+      expect(NamedFilter.exists?(name: 'Example New Filter')).to be true
+      patch "/admin/named_filters/#{filter.id}", params: { named_filter: { name: 'Example Renamed Filter' } }
+      expect(filter.reload.name).to eq 'Example Renamed Filter'
+      delete "/admin/named_filters/#{filter.id}"
+      expect(NamedFilter.exists?(filter.id)).to be false
+    end
+  end
+
   describe '/admin/users' do
     let(:contributor) { User.find_by!(email: 'contributor@example.org') }
     let(:author) { Author.find_by!(name: 'Example Author') }
@@ -343,20 +480,21 @@ RSpec.describe 'Admin writes', type: :request do
         email: 'new-account@example.org', first_name: 'Example', last_name: 'Al Newcomer', author_id: '',
         collaborator_id: Collaborator.find_by!(name: 'Example Library 2').id.to_s, parent_id: editor.id.to_s,
         role_id: contributor.role_id.to_s, term_start_year: '2021', term_end_year: '2025',
-        is_admin: '0', is_editor: '0', is_senior_scholar: '1', is_original_author: '0',
+        is_editor: '0', is_senior_scholar: '1', is_original_author: '0',
         is_password_protector: '1', requires_approval: '1', disabled: '0', avatar_cache: '',
         about: '<p>An invented account.</p>'
       }
     end
 
     # An Editor who is not an admin manages only the accounts under them.
+    # Their form sends no Admin box.
     before { contributor.update!(parent: editor) }
 
     def expect_account(user, email)
       expect(user).to have_attributes(
         email: email, first_name: 'Example', last_name: 'Al Newcomer', last_name_without_articles: 'Newcomer',
         collaborator: Collaborator.find_by!(name: 'Example Library 2'), parent: editor, role: contributor.role,
-        term_start_year: 2021, term_end_year: 2025, is_admin: false, is_editor: false, is_senior_scholar: true,
+        term_start_year: 2021, term_end_year: 2025, is_admin: nil, is_editor: false, is_senior_scholar: true,
         is_original_author: false, is_password_protector: true, requires_approval: true, disabled: false,
         about: '<p>An invented account.</p>'
       )
@@ -392,12 +530,26 @@ RSpec.describe 'Admin writes', type: :request do
       expect(contributor.reload.email).to eq 'contributor@example.org'
     end
 
-    it 'mails a password reset from the button on the list' do
-      patch "/admin/users/#{contributor.id}", params: { user: { force_password_reset: 'true' } }
+    # The button sends the reset flag and nothing else.
+    it 'mails one password reset from the button on the list' do
+      expect { patch "/admin/users/#{contributor.id}", params: { user: { force_password_reset: 'true' } } }
+        .to change { ActionMailer::Base.deliveries.size }.by(1)
       expect(response).to redirect_to('/admin/users')
+      expect(flash[:notice]).to eq 'Account updated successfully'
       mail = ActionMailer::Base.deliveries.last
       expect(mail.to).to eq ['contributor@example.org']
       expect(mail.body.to_s).to include('reset_password_token=')
+    end
+
+    # The reset goes out with a save that goes through, and not otherwise.
+    it 'mails no password reset with a save that is refused or fails' do
+      outsider = create(:user)
+      [{ is_admin: '1' }, { parent_id: outsider.id.to_s }, { email: 'editor@example.org' }].each do |sent|
+        expect { patch "/admin/users/#{contributor.id}", params: { user: sent.merge(force_password_reset: 'true') } }
+          .not_to(change { ActionMailer::Base.deliveries.size })
+        expect(response).to have_http_status(:ok)
+        expect(contributor.reload.reset_password_token).to be_nil
+      end
     end
 
     # The button sends no author. See #144.
@@ -415,6 +567,19 @@ RSpec.describe 'Admin writes', type: :request do
       expect(author.reload.user).to be_nil
     end
 
+    # See #192: the save cleared the link and then wrote nothing, because
+    # the author it held already had the link. Every second save undid it.
+    it 'keeps the author linked each time the form is saved with the author the account has' do
+      author.update!(user: contributor)
+      2.times do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq contributor
+      end
+    end
+
     it 'creates an account linked to the author chosen on the form' do
       post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s) }
       expect(response).to redirect_to('/admin/users')
@@ -424,6 +589,11 @@ RSpec.describe 'Admin writes', type: :request do
     # The value of the option selected in the Author box, if any.
     def chosen_author
       Nokogiri::HTML(response.body).at_css('#user_author_id option[selected]')&.[]('value')
+    end
+
+    # The errors the form shows.
+    def error_shown
+      Nokogiri::HTML(response.body).css('.alert-box.alert').map { |box| box.text.delete('×').strip }
     end
 
     # The form shown again after a save that fails keeps the author chosen
@@ -452,6 +622,277 @@ RSpec.describe 'Admin writes', type: :request do
       patch "/admin/users/#{contributor.id}", params: { user: fields.merge(email: 'editor@example.org') }
       expect(response).to have_http_status(:ok)
       expect(chosen_author).to be_nil
+    end
+
+    # Linking an author to an account takes it from the account that had
+    # it. An Editor may take it only from an account under them.
+    context 'when the author chosen is linked to another account' do
+      let(:outsider) { create(:user) }
+      let(:refusal) do
+        'That author is linked to an account you may not edit. Choose another author, or ask an admin to move it.'
+      end
+
+      before { author.update!(user: outsider) }
+
+      it 'refuses on the edit form, says why, and saves nothing' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', first_name: 'Renamed', author_id: author.id.to_s)
+        }
+        expect(author.reload.user).to eq outsider
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [refusal]
+        expect(contributor.reload.first_name).to eq 'Example'
+        # The form keeps what the Editor typed.
+        expect(Nokogiri::HTML(response.body).at_css('#user_first_name')['value']).to eq 'Renamed'
+      end
+
+      it 'refuses on the new account form, says why, and makes no account' do
+        post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s) }
+        expect(author.reload.user).to eq outsider
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [refusal]
+        expect(User.exists?(email: 'new-account@example.org')).to be false
+        expect(Nokogiri::HTML(response.body).at_css('#user_email')['value']).to eq 'new-account@example.org'
+      end
+
+      it 'saves an account again with the author it already has' do
+        author.update!(user: contributor)
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq contributor
+      end
+
+      it 'moves the author of an account under the Editor' do
+        author.update!(user: create(:user, parent: editor))
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq contributor
+      end
+
+      it 'lets an admin move the author of any account' do
+        editor.update!(is_admin: true)
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq contributor
+
+        author.update!(user: outsider)
+        post '/admin/users', params: { user: fields.merge(author_id: author.id.to_s) }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq User.find_by!(email: 'new-account@example.org')
+      end
+    end
+
+    # Only an admin gives or takes the admin role. Any other user places an
+    # account under themselves or under an account in their own tree.
+    context 'for an Editor who is not an admin' do
+      let(:outsider) { create(:user) }
+      let(:no_role) { 'Only an admin can change the Admin box' }
+      let(:no_place) { 'The supervisor must be you or an account under you' }
+
+      it 'does not create an account with the admin role' do
+        post '/admin/users', params: { user: fields.merge(is_admin: '1') }
+        expect(User.exists?(email: 'new-account@example.org')).to be false
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [no_role]
+      end
+
+      it 'does not give the admin role to an account under them' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', first_name: 'Renamed', is_admin: '1')
+        }
+        expect(contributor.reload).to have_attributes(is_admin: nil, first_name: 'Example')
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [no_role]
+      end
+
+      # A request that sends the box as it stands changes no role.
+      it 'saves an account when the Admin box is sent as it stands' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', is_admin: '0')
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(contributor.reload).to have_attributes(is_admin: false, last_name: 'Al Newcomer')
+      end
+
+      it 'does not create an account outside their tree, or with no supervisor' do
+        [outsider.id.to_s, ''].each do |parent_id|
+          post '/admin/users', params: { user: fields.merge(parent_id: parent_id) }
+          expect(User.exists?(email: 'new-account@example.org')).to be false
+          expect(response).to have_http_status(:ok)
+          expect(error_shown).to eq [no_place]
+        end
+      end
+
+      it 'does not move an account under them outside their tree' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', first_name: 'Renamed', parent_id: outsider.id.to_s)
+        }
+        expect(contributor.reload).to have_attributes(parent: editor, first_name: 'Example')
+        expect(response).to have_http_status(:ok)
+        expect(error_shown).to eq [no_place]
+      end
+
+      it 'creates an account under an account in their tree, and moves it under themselves' do
+        post '/admin/users', params: { user: fields.merge(parent_id: contributor.id.to_s) }
+        expect(response).to redirect_to('/admin/users')
+        account = User.find_by!(email: 'new-account@example.org')
+        expect(account.parent).to eq contributor
+
+        patch "/admin/users/#{account.id}", params: { user: fields.merge(parent_id: editor.id.to_s) }
+        expect(response).to redirect_to('/admin/users')
+        expect(account.reload.parent).to eq editor
+      end
+
+      # The forms offer only what the rules allow, so the save of a form as
+      # it opens is not refused.
+      it 'gets forms that offer only their own tree as supervisors and lock the Admin box' do
+        outsider
+        get '/admin/users/new'
+        form = Nokogiri::HTML(response.body)
+        offered = form.css('#user_parent_id option').map { |option| option['value'] }
+        expect(offered).to contain_exactly(editor.id.to_s, contributor.id.to_s)
+        expect(form.css('input[name="user[is_admin]"]:not([disabled])')).to be_empty
+        expect(form.at_css('#user_is_admin[disabled]')).not_to be_nil
+        # No option is marked, so a browser sends the first.
+        post '/admin/users', params: { user: fields.merge(parent_id: offered.first) }
+        expect(response).to redirect_to('/admin/users')
+
+        get "/admin/users/#{contributor.id}/edit"
+        form = Nokogiri::HTML(response.body)
+        # An account cannot go under itself.
+        expect(form.css('#user_parent_id option').map { |option| [option['value'], option['selected']] })
+          .to eq [[editor.id.to_s, 'selected']]
+        expect(form.css('input[name="user[is_admin]"]:not([disabled])')).to be_empty
+      end
+    end
+
+    context 'for an admin' do
+      let(:outsider) { create(:user) }
+
+      before { editor.update!(is_admin: true) }
+
+      it 'creates an account with the admin role under any account' do
+        post '/admin/users', params: { user: fields.merge(is_admin: '1', parent_id: outsider.id.to_s) }
+        expect(response).to redirect_to('/admin/users')
+        expect(User.find_by!(email: 'new-account@example.org')).to have_attributes(is_admin: true, parent: outsider)
+      end
+
+      it 'gives and takes the admin role, and moves an account under any account' do
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', is_admin: '1', parent_id: outsider.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(contributor.reload).to have_attributes(is_admin: true, parent: outsider)
+
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', is_admin: '0', parent_id: outsider.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(contributor.reload.is_admin).to be false
+      end
+
+      it 'gets forms that offer every account as supervisor and an Admin box that works' do
+        outsider
+        get '/admin/users/new'
+        form = Nokogiri::HTML(response.body)
+        expect(form.css('#user_parent_id option').map { |option| option['value'] })
+          .to include(editor.id.to_s, contributor.id.to_s, outsider.id.to_s)
+        expect(form.at_css('#user_is_admin')['disabled']).to be_nil
+
+        get "/admin/users/#{contributor.id}/edit"
+        form = Nokogiri::HTML(response.body)
+        expect(form.css('#user_parent_id option').map { |option| option['value'] })
+          .to include(editor.id.to_s, outsider.id.to_s)
+        expect(form.at_css('#user_is_admin')['disabled']).to be_nil
+      end
+    end
+
+    # Only an admin edits an admin's account, wherever it is in the tree.
+    context "with an admin's account under the Editor" do
+      let(:admin_account) { create(:user, parent: editor, is_admin: true, email: 'admin-account@example.org') }
+
+      before { author.update!(user: admin_account) }
+
+      context 'for an Editor who is not an admin' do
+        it 'leaves the account out of their list of accounts' do
+          get '/admin/users'
+          expect(response).to have_http_status(:ok)
+          links = Nokogiri::HTML(response.body).css('td.actions a[href$="/edit"]').map { |link| link['href'] }
+          expect(links).to eq ["/admin/users/#{contributor.id}/edit"]
+        end
+
+        it "does not open the account's form" do
+          get "/admin/users/#{admin_account.id}/edit"
+          expect(response).to redirect_to('/admin/users')
+        end
+
+        it 'does not change the account' do
+          patch "/admin/users/#{admin_account.id}", params: { user: fields.merge(email: 'changed@example.org') }
+          expect(admin_account.reload.email).to eq 'admin-account@example.org'
+          expect(response).to redirect_to('/admin/users')
+        end
+
+        it 'does not take the admin role from the account' do
+          patch "/admin/users/#{admin_account.id}", params: {
+            user: fields.merge(email: 'admin-account@example.org', is_admin: '0')
+          }
+          expect(admin_account.reload.is_admin).to be true
+          expect(response).to redirect_to('/admin/users')
+        end
+
+        it 'does not mail the account a password reset' do
+          admin_account
+          expect { patch "/admin/users/#{admin_account.id}", params: { user: { force_password_reset: 'true' } } }
+            .not_to(change { ActionMailer::Base.deliveries.size })
+          expect(admin_account.reload.reset_password_token).to be_nil
+          expect(response).to redirect_to('/admin/users')
+        end
+
+        it 'does not delete the account' do
+          delete "/admin/users/#{admin_account.id}"
+          expect(User.exists?(admin_account.id)).to be true
+          expect(response).to redirect_to('/admin/users')
+        end
+
+        it "does not move the account's author to an account under them" do
+          patch "/admin/users/#{contributor.id}", params: {
+            user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+          }
+          expect(author.reload.user).to eq admin_account
+          expect(response).to have_http_status(:ok)
+          expect(error_shown).to eq [
+            'That author is linked to an account you may not edit. Choose another author, or ask an admin to move it.'
+          ]
+        end
+      end
+
+      it 'lets an admin list, open and change the account, move its author, and delete it' do
+        editor.update!(is_admin: true)
+        get '/admin/users'
+        expect(response.body).to include(%(href="/admin/users/#{admin_account.id}/edit"))
+        get "/admin/users/#{admin_account.id}/edit"
+        expect(response).to have_http_status(:ok)
+
+        patch "/admin/users/#{contributor.id}", params: {
+          user: fields.merge(email: 'contributor@example.org', author_id: author.id.to_s)
+        }
+        expect(response).to redirect_to('/admin/users')
+        expect(author.reload.user).to eq contributor
+
+        patch "/admin/users/#{admin_account.id}", params: { user: fields.merge(email: 'changed@example.org') }
+        expect(response).to redirect_to('/admin/users')
+        expect(admin_account.reload).to have_attributes(email: 'changed@example.org', is_admin: true)
+
+        delete "/admin/users/#{admin_account.id}"
+        expect(response).to redirect_to('/admin/users')
+        expect(User.exists?(admin_account.id)).to be false
+      end
     end
 
     it 'deletes an account' do

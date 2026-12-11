@@ -42,6 +42,11 @@ class User < ActiveRecord::Base
       return is_editor? || (self_and_descendant_ids & object.contributor_ids).any?
     elsif object.is_a? Project
       return is_admin || object.users.include?(self)
+    elsif object.is_a? User
+      # An account in the admin. An admin edits any account. Any other
+      # user edits an account under them in the tree that is not an
+      # admin's.
+      return is_admin || (!object.is_admin? && object.ancestors.include?(self))
     end
 
     false
@@ -50,7 +55,9 @@ class User < ActiveRecord::Base
   # True once saved, also when there is no author to link: the accounts
   # controller takes a false result as a failed save.
   def update_author(author)
-    Author.where(user_id: self.id).update_all(user_id: nil)
+    # The author to link is left out. If it already has this user,
+    # update_attribute sees no change and writes nothing (see #192).
+    Author.where(user_id: self.id).where.not(id: author).update_all(user_id: nil)
     author.nil? || author.update_attribute(:user_id, self.id)
   end
 

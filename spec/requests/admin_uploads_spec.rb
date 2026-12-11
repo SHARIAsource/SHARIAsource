@@ -171,6 +171,65 @@ RSpec.describe 'Admin uploads', type: :request do
       expect(response.body).to eq 'File You are not allowed to upload "txt" files, allowed types: png, jpg, jpeg, gif'
     end
 
+    # The account form opens for an admin, and for an Editor only when the
+    # account is under them and is not an admin's. Its upload box follows
+    # the same rule.
+    context 'for a saved account' do
+      let(:under) { create(:user, parent: editor) }
+      let(:outside) { create(:user) }
+
+      def attach_to(account)
+        post "/admin/attached_files?id=#{account.id}&type=User", params: {
+          authenticity_token: 'example-token', token: 'example-token', name: 'tiny.png', file: upload(image, 'image/png')
+        }
+      end
+
+      # The upload box shows the text of a 422.
+      def expect_refused(account)
+        expect { attach_to account }.not_to change(AttachedFile, :count)
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.media_type).to eq 'text/plain'
+        expect(response.body).to eq 'You may not attach files to this account.'
+      end
+
+      it 'is attached to an account under the Editor' do
+        attach_to under
+        expect(response).to have_http_status(:ok)
+        expect_attached under
+      end
+
+      it 'is refused for an account that is not under the Editor' do
+        expect_refused outside
+      end
+
+      it "is refused for the Editor's own account, which the account form does not open for them" do
+        get "/admin/users/#{editor.id}/edit"
+        expect(response).to redirect_to('/admin/users')
+        expect_refused editor
+      end
+
+      it "is refused for an admin's account under the Editor" do
+        expect_refused create(:user, parent: editor, is_admin: true)
+      end
+
+      it 'is attached to any account by an Editor who is also an admin' do
+        editor.update!(is_admin: true)
+        [outside, create(:user, parent: editor, is_admin: true)].each do |account|
+          attach_to account
+          expect(response).to have_http_status(:ok)
+          expect_attached account
+        end
+      end
+    end
+
+    # Only the upload is routed. Any other request for the address falls
+    # through to the Misc. pages, which answer 404. See #190.
+    it 'has no list at its address' do
+      page = Misc.find_by!(slug: 'about')
+      get "/admin/attached_files?id=#{page.id}&type=Misc"
+      expect(response).to have_http_status(:not_found)
+    end
+
     # Each form with the upload box on its new page: its path, the fields
     # it sends, a change that makes the save fail, and the saved record.
     # See #141.
@@ -219,6 +278,29 @@ RSpec.describe 'Admin uploads', type: :request do
           expect_attached saved.call
         end
       end
+    end
+
+    # The accounts controller refuses an author before it reaches the
+    # save. The form it shows again keeps the form's files all the same.
+    it 'is claimed by the account when the form is saved again after its author is refused' do
+      author = Author.find_by!(name: 'Example Author')
+      # Linked to an account that is not under the Editor.
+      author.update!(user: create(:user))
+      sent = { email: 'new-account@example.org', first_name: 'Example', last_name: 'Newcomer',
+               author_id: author.id.to_s, collaborator_id: Collaborator.first.id.to_s, parent_id: editor.id.to_s,
+               role_id: editor.role_id.to_s, avatar_cache: '', about: '' }
+      get '/admin/users/new'
+      token = form_token
+      attach 'User', token
+      post '/admin/users', params: { user: sent, attached_file_token: token }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('That author is linked to an account you may not edit.')
+      expect(form_token).to eq token
+      expect(response.body).to include(AttachedFile.find_by!(token: token).file.url)
+
+      post '/admin/users', params: { user: sent.merge(author_id: ''), attached_file_token: form_token }
+      expect(response).to have_http_status(:redirect)
+      expect_attached User.find_by!(email: 'new-account@example.org')
     end
 
     it "is claimed only by its uploader, even when another user sends its token" do
