@@ -69,7 +69,8 @@ function CreateViz(dataset,selector) {
   for (var i = 0; i < legendData.length; i++) {
     datum = legendData[i];
     nameClass = datum.toLowerCase().replace(/\s/g,"-");
-    $("#dynamic-style").append(".node--leaf."+nameClass+" { fill: #"+legendColors[i]+"; }")
+    // As text: jQuery would read markup in a name as HTML.
+    document.getElementById("dynamic-style").append(".node--leaf."+nameClass+" { fill: #"+legendColors[i]+"; }")
   }
   var legend = svg.selectAll(".legend")
     .data(legendData)
