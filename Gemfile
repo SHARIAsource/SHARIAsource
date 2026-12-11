@@ -29,7 +29,9 @@ gem 'jquery-rails'
 gem 'jquery-ui-rails', '~> 8.0'
 gem 'kramdown', '~> 2.3'
 gem 'pg'
-gem 'rack-timeout', '~> 0.0.4'
+# Loaded without its railtie, which would add the middleware in development
+# with a 15-second limit. config/initializers/timeout.rb adds it.
+gem 'rack-timeout', '~> 0.7', require: 'rack/timeout/base'
 gem 'rails', '~> 8.1.0'
 gem 'ranked-model'
 gem 'rmagick', '~> 7.3'

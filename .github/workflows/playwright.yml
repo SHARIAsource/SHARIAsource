@@ -179,8 +179,8 @@ jobs:
     # processes while its kernel still acknowledges packets, so no connect
     # timeout or TCP setting ends the wait. HealthController gives up after
     # 3 seconds and drops the connection (see #152); without that, the
-    # first request to each warm worker hung until unicorn killed the
-    # worker at 30 seconds. The warm-up loads the home page on both
+    # first request to each warm worker hung until the request limit
+    # ended it at 30 seconds. The warm-up loads the home page on both
     # workers, so their connections hold prepared statements, as they do
     # in production: dropping such a connection once sent DEALLOCATE and
     # waited on the database again. Four requests at once reach both
