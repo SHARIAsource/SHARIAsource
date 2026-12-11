@@ -79,12 +79,14 @@ same() {
   fi
 }
 
-# The new server gives one expected value among its answers.
+# The new server's answers are exactly the expected value. With a fourth
+# argument, only the answers that match it count: the SPF check ignores the
+# forward-email values, but fails on a second SPF record.
 has() {
   local name type="$2" want="$3" b
   name=$(fqdn "$1")
-  b=$(ask "${new}" "${name}" "${type}")
-  if echo "${b}" | grep -qxF "${want}"; then
+  b=$(ask "${new}" "${name}" "${type}" | grep -i -- "${4:-}")
+  if [ "${b}" = "${want}" ]; then
     report OK "${name} ${type} is ${want}"
   else
     report DIFF "${name} ${type}: want ${want}, got $(show "${b}")"
@@ -119,7 +121,7 @@ if [ "${zone}" = 'shariasource.com' ]; then
   # Mail for the root-account mailboxes. These cannot be missed.
   same @ MX
   same @ TXT 'v=spf1'
-  has @ TXT '"v=spf1 include:spf.forwardemail.net -all"'
+  has @ TXT '"v=spf1 include:spf.forwardemail.net -all"' '^"v=spf1'
   same _dmarc TXT
 
   # Delegations to the zones already in Route53.
@@ -151,7 +153,7 @@ if [ "${zone}" = 'shariasource.com' ]; then
 else
   # Redirect-only domains: no mail, and two redirect hosts.
   has @ MX '0 .'
-  has @ TXT '"v=spf1 -all"'
+  has @ TXT '"v=spf1 -all"' '^"v=spf1'
   has _dmarc TXT '"v=DMARC1; p=reject;"'
   present @
   present www
