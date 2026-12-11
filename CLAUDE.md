@@ -106,7 +106,9 @@ docker compose run --rm -T \
   rails sh -c "bundle exec rails db:create db:migrate; bundle exec rspec"
 ```
 
-The `db` service must be up. The command starts `redis` itself. The
-search specs skip unless a Solr answers at `SOLR_HOST` and `SOLR_PORT`;
-CI runs them. Report failures with their output, and say so when a
-check was skipped.
+The `db` service must be up. The command starts `redis` and `solr`
+itself, and waits until Solr answers. The search specs run against the
+`test` core of the `solr` service, which is the image in `docker/solr`.
+They skip only when no Solr answers at `SOLR_HOST` and `SOLR_PORT`, so a
+run whose search examples are pending did not test the search. Report
+failures with their output, and say so when a check was skipped.
