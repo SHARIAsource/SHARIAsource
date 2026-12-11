@@ -82,7 +82,6 @@ gem 'csv'
 group :development do
   gem 'annotate'
   #gem 'quiet_assets'
-  gem 'sunspot_solr', '~> 2.1.1'
   gem 'progress_bar'
   gem 'better_errors'
   gem 'binding_of_caller'
