@@ -116,6 +116,36 @@ test('the document text editor has the format and style drop-downs, and applies 
     .toBe('<p class="ss-footnote">Example text.</p>');
 });
 
+// The editors were a fixed height. A drag on the handle in the status bar
+// makes one taller. The bar shows nothing else: no element path, no
+// TinyMCE link and no help hint. The Summary editor has settings of its
+// own. The project description has those of every other editor.
+test('the summary and description editors show only a resize handle below, and grow when it is dragged down', async ({ page }) => {
+  for (const [path, id] of [['/admin/documents/new', 'document_summary'], ['/admin/projects/new', 'project_description']]) {
+    await page.goto(path);
+    await expectEditor(page, id);
+    const editor = page.locator(`#${id} + .tox-tinymce`);
+    const statusbar = editor.locator('.tox-statusbar');
+    const handle = statusbar.getByTitle('Resize');
+    await expect(handle).toBeVisible();
+    await expect(statusbar.getByRole('link')).toHaveCount(0);
+    await expect(statusbar).toHaveText('');
+
+    // TinyMCE gets no moves once the pointer leaves the window, so put the
+    // handle at the top.
+    await handle.evaluate((element) => element.scrollIntoView());
+    const before = (await editor.boundingBox())!.height;
+    const box = (await handle.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 150, { steps: 5 });
+    await page.mouse.up();
+    // TinyMCE takes the first move as the start, so the editor grows a
+    // little less than the drag.
+    expect((await editor.boundingBox())!.height).toBeGreaterThan(before + 100);
+  }
+});
+
 // see #87: with a page in the address or not, a script error on the page
 // tabs once stopped every editor and multi-select on the form.
 for (const fragment of ['', '#page2']) {
