@@ -15,7 +15,12 @@ Rails.application.config.assets.paths << Rails.root.join('node_modules')
 
 # Commented out after Rails 6.0 upgrade
 Rails.application.config.assets.precompile += %w( vendor/modernizr.js admin.js admin.css mce_custom.css)
-# # Error: ActionView::Template::Error (undefined method `start_with?' for /\.(?:svg|eot|woff|woff2|ttf)\z/:Regexp):
-# # See: https://github.com/rails/sprockets/issues/632
-# # If this doesn't help, try locking to sprockets 3.7.2
-# # Rails.application.config.assets.precompile << ["*.svg", "*.eot", "*.woff", "*.ttf"]
+
+# font-awesome-sass 4 adds a Regexp to the precompile list, and Sprockets 4
+# takes only names (https://github.com/rails/sprockets/issues/632). The
+# gem's initializer runs after this file, so take the entry out once every
+# initializer has run. The stylesheet that names the font files links
+# them, so the fonts are still compiled.
+Rails.application.config.after_initialize do |app|
+  app.config.assets.precompile.delete_if { |entry| entry.is_a?(Regexp) }
+end

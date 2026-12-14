@@ -3,7 +3,7 @@ default: &default
   pool: 5
   timeout: 5000
   # Seconds to wait for a new connection. Without it, a connection to an
-  # address that does not answer waits until unicorn kills the worker.
+  # address that does not answer waits for the 30-second request limit.
   connect_timeout: 3
 
 development:
