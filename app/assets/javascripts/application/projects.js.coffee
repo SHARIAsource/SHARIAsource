@@ -73,8 +73,10 @@ $(document).on 'turbolinks:load', ->
         $('.pagination').hide()
         return
 
-  # handles pagination for search results
-  $('.contributor-search').on 'click', '.ss-button', (event) ->
+  # handles pagination for search results. Only a project page has the
+  # will_paginate links it reads. A contributor page's Load More works as
+  # the search page's does.
+  $('.project-results').on 'click', '.ss-button', (event) ->
     event.preventDefault()
     if (event.target.id == "next")
       if $('.next_page')[0] == undefined
