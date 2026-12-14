@@ -18,8 +18,9 @@ class SearchFilters
   # The page of results to show. A page that is missing, below 1 or not a
   # number is the first. Solr refuses a negative start, and one too large
   # for 32 bits, so no page is above a million, far past any last page.
+  # to_s comes first because page[]=2 sends a list, which has no to_i.
   def page
-    super.to_i.clamp(1, 1_000_000)
+    super.to_s.to_i.clamp(1, 1_000_000)
   end
 
   # Reads a From or To date as the search form sends it: mm/dd/yyyy for CE

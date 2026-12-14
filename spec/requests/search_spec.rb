@@ -440,8 +440,9 @@ RSpec.describe 'Search', :solr, type: :request do
       (1..21).each { |n| document(format('Deed %02d', n), contributors: [contributor]) }
       first = titles("/contributors/#{contributor.id}")
       expect(first.length).to eq 20
-      %w[0 abc -1].each do |page|
-        expect(titles("/contributors/#{contributor.id}", page: page)).to eq(first), "page #{page}"
+      # The list and the hash are what page[]=2 and page[a]=2 send.
+      ['0', 'abc', '-1', ['2'], { 'a' => '2' }].each do |page|
+        expect(titles("/contributors/#{contributor.id}", page: page)).to eq(first), "page #{page.inspect}"
       end
       expect(titles("/contributors/#{contributor.id}", page: 3)).to eq []
       expect(titles("/contributors/#{contributor.id}", page: 10**12)).to eq []
