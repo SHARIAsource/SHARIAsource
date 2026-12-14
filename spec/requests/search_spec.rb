@@ -385,9 +385,10 @@ RSpec.describe 'Search', :solr, type: :request do
         expect(titles("/contributors/#{contributor.id}")).to contain_exactly('Commentary on a Register', 'Edited Sermons')
       end
 
-      it 'lists the documents those writings reference' do
+      it 'lists the documents those writings reference, and not the documents that reference them' do
         source = document('Court Register')
-        document('Commentary on a Register', authors: [author], referenced_documents: [source])
+        writing = document('Commentary on a Register', authors: [author], referenced_documents: [source])
+        document('Reply to the Commentary', referenced_documents: [writing])
         expect(titles("/contributors/#{contributor.id}")).to contain_exactly('Commentary on a Register', 'Court Register')
       end
 

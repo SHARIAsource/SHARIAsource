@@ -16,18 +16,15 @@ class ContributorsController < ApplicationController
     @document_types = DocumentType.hash_tree
     @documents_as_editor_ids = Document.joins(:editors)
                                        .merge(Editor.where(name: @contributor.name))
-                                       .map(&:id)
-                                       .flatten
+                                       .pluck(:id)
 
-    @documents_as_author_refs_ids = Document.joins(:authors)
+    # The documents that the writings under the contributor name reference.
+    @documents_as_author_refs_ids = Document.joins(referencing_documents: :authors)
                                             .merge(Author.where(name: @contributor.name))
-                                            .map(&:referenced_documents)
-                                            .map(&:ids)
-                                            .flatten
+                                            .pluck(:id)
     @documents_as_author_ids = Document.joins(:authors)
                                        .merge(Author.where(name: @contributor.name))
-                                       .map(&:id)
-                                       .flatten
+                                       .pluck(:id)
     # Also the writings of the user's author record, which can have another name.
     @documents_as_author_ids += @contributor.author.document_ids if @contributor.author.present?
     @search = Document.search do |query|
