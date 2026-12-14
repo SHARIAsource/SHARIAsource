@@ -4,8 +4,11 @@
 #   bundle exec rails runner tests/e2e/setup.rb
 #
 # It needs Solr, and Ghostscript for the scan's page images. The documents
-# it adds are unpublished, so the public tests see the seeded documents
-# unchanged.
+# it adds for the admin are unpublished. Those it adds for Load More are
+# published, under a contributor of their own. They have no topic, region
+# or era, and no text in them says "Example", which the project's filter
+# searches for, so they change no list of documents that another test
+# checks.
 require 'sidekiq/testing'
 
 return if Document.exists?(title: 'Example Scan With Pages')
@@ -50,5 +53,25 @@ raise "The scan has #{scan.pages.count} pages, not 3" unless scan.pages.count ==
 project = Project.find_by!(name: 'Example Project 3')
 project.update!(description: '<p>An invented project.</p>')
 NamedFilter.new(name: 'Example Filter', q: 'Example', project: project).save!(validate: false)
+
+# A contributor with more documents than a page of results holds, so that
+# the contributor's page and the search page each show Load More.
+paged = User.create!(
+  email: 'paged@example.org', password: 'testpassword', first_name: 'Paged', last_name: 'Contributor',
+  role: Role.find_by!(title: 'Contributor'), collaborator: Collaborator.first
+)
+(1..21).each do |n|
+  Document.create!(
+    title: format('Paged Document %02d', n),
+    summary: 'An invented document for testing.',
+    published: true,
+    document_style: 'noscan',
+    document_type: DocumentType.find_by!(name: 'Historical Primary Sources'),
+    language: Language.first,
+    reference_type: ReferenceType.first,
+    user: paged,
+    contributors: [paged]
+  )
+end
 
 Sunspot.commit

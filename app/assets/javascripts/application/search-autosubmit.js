@@ -8,7 +8,11 @@
     xhr.requestURL = settings.url
   })
 
+  // A Load More link is inside the form, so an event from the link runs
+  // these handlers twice: for the link, and for the form. Handle each
+  // event once, for the element it came from.
   $document.on('ajax:send', '#new_search_filters, .more-results a', function(event) {
+    if (event.target !== this) return
     if (event.target.id === 'new_search_filters') {
       $('.search-results').addClass('loading')
     }
@@ -24,6 +28,7 @@
 
   $document.on('ajax:success', '#new_search_filters, .more-results a', function(event, data, status, xhr) {
     var $results
+    if (event.target !== this) return
 
     if (event.target.id === 'new_search_filters') {
       $results = $(data).find('.search-results').children()
