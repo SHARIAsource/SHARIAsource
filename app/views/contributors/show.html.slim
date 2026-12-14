@@ -27,4 +27,4 @@
         .search-sidebar
           = render 'searches/filters', locals: { f: f }
         .search-results
-          = render 'searches/results', locals: { f: f }
+          = render 'searches/results', locals: { f: f, more_path: contributor_path(params[:id], page: @search.results.next_page) }

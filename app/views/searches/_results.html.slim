@@ -25,5 +25,8 @@ p.result-count
       .result-thumbnail
         = link_to(image_tag(document.thumb.url), document_path(document.object)) if document.thumb
 
+/ A contributor page passes its own address, so the next page lists the
+/ same documents. The search page's filters would leave out those found
+/ only by the contributor's name.
 - unless @search.results.last_page?
-  p.more-results= link_to 'Load More Results', search_path(@filters.attributes.with_indifferent_access.merge(page: @search.results.next_page)), class: 'ss-button', data: { remote: true }
+  p.more-results= link_to 'Load More Results', locals[:more_path] || search_path(@filters.attributes.with_indifferent_access.merge(page: @search.results.next_page)), class: 'ss-button', data: { remote: true }

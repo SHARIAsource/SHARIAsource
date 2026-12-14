@@ -397,6 +397,27 @@ RSpec.describe 'Search', :solr, type: :request do
         expect(titles("/contributors/#{contributor.id}")).to eq ['Commentary on a Register']
       end
     end
+
+    # See #209: the page listed every document at once. Load More must list
+    # the rest of the same documents, which include those found only by the
+    # contributor name.
+    it 'lists twenty documents to a page, and Load More lists the rest of them' do
+      contributed = (1..21).map { |n| document(format('Deed %02d', n), contributors: [contributor]).title }
+      # Solr lists documents of equal score in the order it indexed them, so
+      # these two, saved last, fall on the second page.
+      by_name = [document('Edited Sermons', editors: [Editor.create!(name: 'Layla Hasan')]).title,
+                 document('Commentary on a Register', authors: [Author.create!(name: 'Layla Hasan')]).title]
+
+      first = titles("/contributors/#{contributor.id}")
+      html = Nokogiri::HTML(response.body)
+      expect(first.length).to eq 20
+      expect(html.at_css('.result-count .count').text).to eq '23 results'
+
+      rest = titles(html.at_css('.more-results a')['href'])
+      expect(rest).to include(*by_name)
+      expect(Nokogiri::HTML(response.body).at_css('.more-results')).to be_nil
+      expect(first + rest).to match_array(contributed + by_name)
+    end
   end
 
   describe 'a project page' do
