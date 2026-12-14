@@ -5,7 +5,7 @@ class ContributorsController < ApplicationController
 
   def show
     @contributor = UserPresenter.new(User.find(params[:id]))
-    @filters = SearchFilters.new contributor: [params[:id]]
+    @filters = SearchFilters.new contributor: [params[:id]], page: params[:page]
     @filters.q = ''
     @languages = Language.rank(:sort_order)
     @contributors = User.joins(:documents).distinct
@@ -36,7 +36,7 @@ class ContributorsController < ApplicationController
         querys.with(:id, @documents_as_author_refs_ids) if @documents_as_author_refs_ids.any?
         querys.with(:id, @documents_as_author_ids) if @documents_as_author_ids.any?
       end
-      query.paginate page: params[:page], per_page: 20
+      query.paginate page: @filters.page, per_page: 20
     end
   end
 end

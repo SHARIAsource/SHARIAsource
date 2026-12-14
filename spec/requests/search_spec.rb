@@ -84,6 +84,21 @@ RSpec.describe 'Search', :solr, type: :request do
     end
   end
 
+  describe 'the pages of the search page' do
+    # See #209: a page number below 1, one that is not a number, or one too
+    # large for Solr answered 500.
+    it 'show the first page for a page number below 1 or not a number, and none past the last' do
+      (1..21).each { |n| document(format('Deed %02d', n)) }
+      first = titles('/search', q: '')
+      expect(first.length).to eq 20
+      %w[0 abc -1].each do |page|
+        expect(titles('/search', q: '', page: page)).to eq(first), "page #{page}"
+      end
+      expect(titles('/search', q: '', page: 3)).to eq []
+      expect(titles('/search', q: '', page: 10**12)).to eq []
+    end
+  end
+
   describe 'filters on the search page' do
     let!(:deed) do
       document('Waqf Deed',
@@ -418,6 +433,18 @@ RSpec.describe 'Search', :solr, type: :request do
       expect(rest).to include(*by_name)
       expect(Nokogiri::HTML(response.body).at_css('.more-results')).to be_nil
       expect(first + rest).to match_array(contributed + by_name)
+    end
+
+    # As on the search page.
+    it 'shows the first page for a page number below 1 or not a number, and none past the last' do
+      (1..21).each { |n| document(format('Deed %02d', n), contributors: [contributor]) }
+      first = titles("/contributors/#{contributor.id}")
+      expect(first.length).to eq 20
+      %w[0 abc -1].each do |page|
+        expect(titles("/contributors/#{contributor.id}", page: page)).to eq(first), "page #{page}"
+      end
+      expect(titles("/contributors/#{contributor.id}", page: 3)).to eq []
+      expect(titles("/contributors/#{contributor.id}", page: 10**12)).to eq []
     end
   end
 

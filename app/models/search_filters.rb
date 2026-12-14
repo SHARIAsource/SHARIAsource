@@ -15,6 +15,13 @@ class SearchFilters
   attribute :sort
   attribute :page, default: 1
 
+  # The page of results to show. A page that is missing, below 1 or not a
+  # number is the first. Solr refuses a negative start, and one too large
+  # for 32 bits, so no page is above a million, far past any last page.
+  def page
+    super.to_i.clamp(1, 1_000_000)
+  end
+
   # Reads a From or To date as the search form sends it: mm/dd/yyyy for CE
   # and yyyy/mm/dd for AH. Returns nil when the date is empty or is not a
   # date. The search page and the admin's quick create both use it.
