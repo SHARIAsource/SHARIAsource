@@ -198,3 +198,38 @@ test('a project page shows its collections and results, and no search sidebar', 
   expect(list.x).toBeCloseTo(column.x, 0);
   expect(list.width).toBeCloseTo(column.width, 0);
 });
+
+// see #209: Load More added each new result twice, once for its link and
+// once for the form around the results. The search and Paged Contributor's
+// page, from tests/e2e/setup.rb, each have more than one page of results.
+for (const path of ['/search?q=', "Paged Contributor's page"]) {
+  test(`Load More adds each result once, and the sidebar replaces them, on ${path}`, async ({ page }) => {
+    if (path.startsWith('/')) {
+      await page.goto(path);
+    } else {
+      await page.goto('/contributors');
+      await page.goto((await page.locator('#contributors-table a', { hasText: 'Paged Contributor' }).getAttribute('href'))!);
+    }
+    const links = page.locator('.search-results .result h2 a');
+    const total = async () =>
+      Number((await page.locator('.search-results .count').textContent())!.match(/^(\d+) result/)![1]);
+    // The list holds this many results, and no document twice.
+    const expectEachOnce = async (count: number) => {
+      await expect(links).toHaveCount(count);
+      const documents = await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')));
+      expect(new Set(documents).size).toBe(documents.length);
+    };
+
+    const all = await total();
+    expect(all).toBeGreaterThan(20);
+    await expectEachOnce(20);
+    await page.locator('.more-results a').click();
+    await expectEachOnce(Math.min(all, 40));
+
+    // The sidebar's form sends its search, and the first page of the answer
+    // replaces the list. The address changes once the answer is in.
+    await page.locator('#search_filters_sort').selectOption('oldest');
+    await expect(page).toHaveURL(/sort=oldest/);
+    await expectEachOnce(Math.min(await total(), 20));
+  });
+}

@@ -84,6 +84,21 @@ RSpec.describe 'Search', :solr, type: :request do
     end
   end
 
+  describe 'the pages of the search page' do
+    # See #209: a page number below 1, one that is not a number, or one too
+    # large for Solr answered 500.
+    it 'show the first page for a page number below 1 or not a number, and none past the last' do
+      (1..21).each { |n| document(format('Deed %02d', n)) }
+      first = titles('/search', q: '')
+      expect(first.length).to eq 20
+      %w[0 abc -1].each do |page|
+        expect(titles('/search', q: '', page: page)).to eq(first), "page #{page}"
+      end
+      expect(titles('/search', q: '', page: 3)).to eq []
+      expect(titles('/search', q: '', page: 10**12)).to eq []
+    end
+  end
+
   describe 'filters on the search page' do
     let!(:deed) do
       document('Waqf Deed',
@@ -385,9 +400,10 @@ RSpec.describe 'Search', :solr, type: :request do
         expect(titles("/contributors/#{contributor.id}")).to contain_exactly('Commentary on a Register', 'Edited Sermons')
       end
 
-      it 'lists the documents those writings reference' do
+      it 'lists the documents those writings reference, and not the documents that reference them' do
         source = document('Court Register')
-        document('Commentary on a Register', authors: [author], referenced_documents: [source])
+        writing = document('Commentary on a Register', authors: [author], referenced_documents: [source])
+        document('Reply to the Commentary', referenced_documents: [writing])
         expect(titles("/contributors/#{contributor.id}")).to contain_exactly('Commentary on a Register', 'Court Register')
       end
 
@@ -396,6 +412,40 @@ RSpec.describe 'Search', :solr, type: :request do
         document('Letter to the Qadi')
         expect(titles("/contributors/#{contributor.id}")).to eq ['Commentary on a Register']
       end
+    end
+
+    # See #209: the page listed every document at once. Load More must list
+    # the rest of the same documents, which include those found only by the
+    # contributor name.
+    it 'lists twenty documents to a page, and Load More lists the rest of them' do
+      contributed = (1..21).map { |n| document(format('Deed %02d', n), contributors: [contributor]).title }
+      # Solr lists documents of equal score in the order it indexed them, so
+      # these two, saved last, fall on the second page.
+      by_name = [document('Edited Sermons', editors: [Editor.create!(name: 'Layla Hasan')]).title,
+                 document('Commentary on a Register', authors: [Author.create!(name: 'Layla Hasan')]).title]
+
+      first = titles("/contributors/#{contributor.id}")
+      html = Nokogiri::HTML(response.body)
+      expect(first.length).to eq 20
+      expect(html.at_css('.result-count .count').text).to eq '23 results'
+
+      rest = titles(html.at_css('.more-results a')['href'])
+      expect(rest).to include(*by_name)
+      expect(Nokogiri::HTML(response.body).at_css('.more-results')).to be_nil
+      expect(first + rest).to match_array(contributed + by_name)
+    end
+
+    # As on the search page.
+    it 'shows the first page for a page number below 1 or not a number, and none past the last' do
+      (1..21).each { |n| document(format('Deed %02d', n), contributors: [contributor]) }
+      first = titles("/contributors/#{contributor.id}")
+      expect(first.length).to eq 20
+      # The list and the hash are what page[]=2 and page[a]=2 send.
+      ['0', 'abc', '-1', ['2'], { 'a' => '2' }].each do |page|
+        expect(titles("/contributors/#{contributor.id}", page: page)).to eq(first), "page #{page.inspect}"
+      end
+      expect(titles("/contributors/#{contributor.id}", page: 3)).to eq []
+      expect(titles("/contributors/#{contributor.id}", page: 10**12)).to eq []
     end
   end
 
