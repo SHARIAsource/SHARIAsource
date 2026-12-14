@@ -41,7 +41,7 @@ ready = function() {
 
   tinymce.init({
     selector: 'textarea.wysiwyg-summary',
-    toolbar: 'italic link unlink | bold italic underline strikethrough superscript | bullist numlist blockquote | image media | undo redo',
+    toolbar: 'link unlink | bold italic underline strikethrough superscript | bullist numlist blockquote | image media | undo redo',
     plugins: 'link lists image media autosave',
     browser_spellcheck: true,
     menubar: false,

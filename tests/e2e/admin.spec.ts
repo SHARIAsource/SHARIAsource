@@ -146,6 +146,14 @@ test('the summary and description editors show only a resize handle below, and g
   }
 });
 
+// The Summary toolbar once listed italic twice.
+test('the summary editor has one italic button', async ({ page }) => {
+  await page.goto('/admin/documents/new');
+  await expectEditor(page, 'document_summary');
+  const toolbar = page.locator('#document_summary + .tox-tinymce .tox-toolbar-overlord');
+  await expect(toolbar.getByRole('button', { name: 'Italic', exact: true })).toHaveCount(1);
+});
+
 // see #87: with a page in the address or not, a script error on the page
 // tabs once stopped every editor and multi-select on the form.
 for (const fragment of ['', '#page2']) {
