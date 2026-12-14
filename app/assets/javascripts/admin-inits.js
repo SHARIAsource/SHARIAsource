@@ -29,7 +29,10 @@ ready = function() {
     }],
     menubar: false,
     autosave_restore_when_empty: true,
-    statusbar: false,
+    // The status bar holds the handle that makes the editor taller. Show
+    // only the handle. The help hint is off without the help plugin.
+    elementpath: false,
+    branding: false,
     paste_postprocess: removePastedStyles,
     height: 250,
     extended_valid_elements : "iframe[src|frameborder|style|scrolling|class|width|height|name|align],script[async|src|charset]",
@@ -38,12 +41,13 @@ ready = function() {
 
   tinymce.init({
     selector: 'textarea.wysiwyg-summary',
-    toolbar: 'italic link unlink | bold italic underline strikethrough superscript | bullist numlist blockquote | image media | undo redo',
+    toolbar: 'link unlink | bold italic underline strikethrough superscript | bullist numlist blockquote | image media | undo redo',
     plugins: 'link lists image media autosave',
     browser_spellcheck: true,
     menubar: false,
     autosave_restore_when_empty: true,
-    statusbar: false,
+    elementpath: false,
+    branding: false,
     paste_postprocess: removePastedStyles,
     height: 150,
     content_css: $('meta[name="tinymce-content-css"]').attr('content')
